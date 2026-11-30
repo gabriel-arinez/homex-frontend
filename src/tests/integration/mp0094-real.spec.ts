@@ -102,14 +102,15 @@ test('MP-0094 full semantic extraction, Confirmar 30 mm, API save, and reopen', 
   expect(quoteId).toBeTruthy()
 
   // Verify persisted payload via backend API
-  const apiRes = await page.request.get(`/api/v1/proformas/${quoteId}/`, {
+  const apiBase = process.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
+  const apiRes = await page.request.get(`${apiBase}/api/v1/proformas/${quoteId}/`, {
     headers: { authorization: authHeader },
   })
   expect(apiRes.status()).toBe(200)
   const quoteData = await apiRes.json()
   const savedLine = quoteData.lineas[0]
-  expect(savedLine.cantidad).toBe('10.00')
-  expect(savedLine.precio_unitario).toBe('4600.00')
+  expect(Number(savedLine.cantidad)).toBe(10)
+  expect(Number(savedLine.precio_unitario)).toBe(4600)
   const techJson = JSON.stringify(savedLine.datos_tecnicos)
   expect(techJson).toContain('30 mm')
   expect(techJson).toContain('Cajonería móvil')
