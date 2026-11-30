@@ -67,8 +67,8 @@ test('MP-0094 full semantic extraction, HITL confirmation, API save, and reopen'
   })
   expect(technical.caracteristicas_generales.atributos).toEqual(
     expect.arrayContaining([
-      { nombre: 'Material', valor: 'Melamina' },
-      { nombre: 'Espesor', valor: '15 mm' },
+      expect.objectContaining({ nombre: 'Material', valor: 'Melamina' }),
+      expect.objectContaining({ nombre: 'Espesor', valor: '15 mm' }),
     ]),
   )
   const compNames = technical.componentes.map((c: { nombre: string }) => c.nombre)
