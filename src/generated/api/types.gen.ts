@@ -1351,10 +1351,19 @@ export type PedidoEntregadoSaldo = {
 }
 
 export type PendienteAsistida = {
+  id?: string
   resolucion?: ResolucionPendiente | null
   codigo: string
+  seccion?: 'general' | 'estructura' | 'accesorios' | 'imagenes' | 'precio' | 'revisar'
+  gravedad?: 'INFO' | 'REVIEW' | 'ERROR'
+  bloqueante?: boolean
   ruta: string
   mensaje: string
+  evidencias?: Array<string>
+  fragmento?: string | null
+  destino?: unknown
+  propuesta?: unknown
+  acciones?: Array<string>
   total_negociado?: string
   moneda_codigo?: MonedaCodigoEnum
 }
