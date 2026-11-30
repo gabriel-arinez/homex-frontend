@@ -121,6 +121,10 @@ test('MP-0094 full semantic extraction, Confirmar 30 mm, API save, and reopen', 
 
   // Reload and reopen the furniture in editor
   await page.reload()
+  await page
+    .getByRole('button', { name: /Productos/ })
+    .first()
+    .click()
   await expect(page.getByText(/escritorios? en L/i).first()).toBeVisible()
   await page
     .getByRole('button', { name: /Editar/i })
