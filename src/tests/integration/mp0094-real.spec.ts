@@ -59,13 +59,11 @@ test('MP-0094 full semantic extraction, HITL confirmation, API save, and reopen'
 
   const technicalInput = page.locator('textarea[aria-describedby="datos-tecnicos-ayuda"]')
   const technical = JSON.parse(await technicalInput.inputValue())
-  expect(technical.caracteristicas_generales.dimensiones.lado_1).toEqual({
-    valor: '160',
-    unidad: 'cm',
-  })
-  expect(technical.caracteristicas_generales.dimensiones.lado_2).toEqual({
-    valor: '160',
-    unidad: 'cm',
+  expect(technical.caracteristicas_generales.dimensiones).toMatchObject({
+    lado_1: '160 cm',
+    lado_2: '160 cm',
+    alto: '2 m',
+    profundidad: '60 cm',
   })
   expect(technical.caracteristicas_generales.atributos).toEqual(
     expect.arrayContaining([
@@ -75,6 +73,11 @@ test('MP-0094 full semantic extraction, HITL confirmation, API save, and reopen'
   )
   const compNames = technical.componentes.map((c: { nombre: string }) => c.nombre)
   expect(compNames).toEqual(expect.arrayContaining(['mesón', 'estante', 'Cajonería móvil']))
+  const compJson = JSON.stringify(technical.componentes)
+  expect(compJson).toContain('2 cajones papeleros')
+  expect(compJson).toContain('1 cajón archivador')
+  expect(compJson).toContain('4 puertas')
+  expect(compJson).toContain('espacios para documentos')
 
   // Confirm review and persist line item to proforma
   const confirmReq = page.waitForResponse(
@@ -85,8 +88,8 @@ test('MP-0094 full semantic extraction, HITL confirmation, API save, and reopen'
   await confirmReq
   await expect(page.getByText(/Corrección incorporada.*permanece BORRADOR/)).toBeVisible()
 
-  // Reopen proforma in editor and verify persisted furniture
-  await page.goto(`/proformas/${quote}/editar`)
-  await expect(page.locator('.line-card').getByText(/Escritorio en L/i)).toBeVisible()
+  // Reopen proforma and verify persisted furniture
+  await page.goto(`/proformas/${quote}`)
+  await expect(page.locator('.line-card').getByText(/escritorios? en L/i)).toBeVisible()
   expect(errors).toEqual([])
 })
