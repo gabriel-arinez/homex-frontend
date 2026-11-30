@@ -1,6 +1,7 @@
 import type { PendienteAsistida, PropuestaConfigurador } from '@/generated/api'
 
-export type EvidenceCategory = 'commercial' | 'dimensions' | 'structure' | 'conflict'
+export type EvidenceCategory =
+  'commercial' | 'dimensions' | 'structure' | 'info' | 'review' | 'conflict'
 
 export type VoiceEvidence = {
   label?: string
@@ -37,8 +38,24 @@ export function categorizeEvidenceLabel(
   label?: string,
   decision?: VoiceEvidence['decision'],
 ): EvidenceCategory {
-  if (decision === 'UNRESOLVED' || decision === 'REJECTED') return 'conflict'
   const key = (label ?? '').toLowerCase()
+  if (key.includes('seleccion_color')) return 'info'
+  if (key.includes('rol_material')) return 'structure'
+  if (decision === 'UNRESOLVED') {
+    if (
+      key.includes('conflict') ||
+      key.includes('color_no_resuelto') ||
+      key.includes('precio') ||
+      key.includes('invalid')
+    ) {
+      return 'conflict'
+    }
+    return 'review'
+  }
+  if (decision === 'REJECTED') {
+    if (key.includes('conflict') || key.includes('invalid')) return 'conflict'
+    return 'info'
+  }
   if (
     /precio|costo|cantidad(?!_interna)|unidad|descuento|moneda|nombre|sku|promocion|comercial|titulo|descripcion|modelo|marca|categoria|familia|modalidad/.test(
       key,
@@ -72,10 +89,12 @@ export function evidenceSegments(text: string, evidence: VoiceEvidence[]) {
   return boundaries.slice(0, -1).map((start, index) => {
     const end = boundaries[index + 1]!
     const matches = valid.filter((e) => e.start <= start && e.end >= end)
+    const primaryMatches = matches.filter((e) => e.label !== 'ROL_MATERIAL')
+    const pool = primaryMatches.length ? primaryMatches : matches
     const match =
-      matches.find((e) => e.decision === 'UNRESOLVED') ??
-      matches.find((e) => e.decision === 'REJECTED') ??
-      matches[0]
+      pool.find((e) => e.decision === 'UNRESOLVED') ??
+      pool.find((e) => e.decision === 'REJECTED') ??
+      pool[0]
     return {
       text: characters.slice(start, end).join(''),
       decision: match?.decision,

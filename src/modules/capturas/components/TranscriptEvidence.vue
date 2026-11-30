@@ -29,6 +29,16 @@ const categoryMeta: Record<
     short: 'Material / Comp.',
     icon: Layers3,
   },
+  info: {
+    label: 'Información adicional válida',
+    short: 'Info adicional',
+    icon: Layers3,
+  },
+  review: {
+    label: 'Por confirmar',
+    short: 'Por confirmar',
+    icon: AlertCircle,
+  },
   conflict: {
     label: 'Conflicto o requiere revisión',
     short: 'Conflicto / Revisión',
@@ -41,7 +51,14 @@ const activeCategories = computed(() => {
   for (const part of parts.value) {
     if (part.decision && part.category) seen.add(part.category)
   }
-  const order: EvidenceCategory[] = ['commercial', 'dimensions', 'structure', 'conflict']
+  const order: EvidenceCategory[] = [
+    'commercial',
+    'dimensions',
+    'structure',
+    'info',
+    'review',
+    'conflict',
+  ]
   return order.filter((cat) => seen.has(cat))
 })
 </script>
@@ -119,6 +136,16 @@ const activeCategories = computed(() => {
   background: rgba(167, 139, 250, 0.14);
   border-color: rgba(167, 139, 250, 0.35);
 }
+.legend-pill--info {
+  color: #64748b;
+  background: rgba(100, 116, 139, 0.12);
+  border-color: rgba(100, 116, 139, 0.35);
+}
+.legend-pill--review {
+  color: #d97706;
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.38);
+}
 .legend-pill--conflict {
   color: #dc2626;
   background: rgba(239, 68, 68, 0.12);
@@ -154,9 +181,15 @@ mark.cat--structure {
   background: rgba(167, 139, 250, 0.16);
   border-bottom: 2px solid #8b5cf6;
 }
-mark.cat--conflict,
-mark.UNRESOLVED,
-mark.REJECTED {
+mark.cat--info {
+  background: rgba(100, 116, 139, 0.14);
+  border-bottom: 2px solid #64748b;
+}
+mark.cat--review {
+  background: rgba(245, 158, 11, 0.16);
+  border-bottom: 2px dashed #d97706;
+}
+mark.cat--conflict {
   background: rgba(239, 68, 68, 0.14);
   border-bottom: 2px dashed #dc2626;
 }

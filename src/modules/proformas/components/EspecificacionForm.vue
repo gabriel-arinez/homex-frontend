@@ -48,9 +48,14 @@ import {
 } from '@lucide/vue'
 import {
   asignarEspesorPendiente,
+  confirmarEspesorComponente,
   pendienteResuelto,
+  puedeAplicarEspesor,
+  puedeCorregirEspesor,
   sameThickness,
   normalizedThickness,
+  seccionDePendiente,
+  type SeccionPendiente,
 } from '../services/pendientesAsistencia'
 import { proformasService } from '../services/proformasService'
 import {
@@ -247,8 +252,9 @@ const discardOpen = reactive<Record<number, boolean>>({})
 // Local human decisions never mutate the original NLP pending or its evidence.
 const descartes = reactive<Record<number, { pendiente: PendienteAsistida; motivo: string }>>({})
 watch(
-  () => [props.voiceCaptureId, props.pendientesAsistencia],
-  () => {
+  () => [props.voiceCaptureId ?? null, JSON.stringify(props.pendientesAsistencia ?? [])] as const,
+  (next, prev) => {
+    if (prev && next[0] === prev[0] && next[1] === prev[1]) return
     reviewedVoiceFields.value = {}
     for (const indice of Object.keys(descartes)) delete descartes[Number(indice)]
     for (const indice of Object.keys(motivosDescarte)) delete motivosDescarte[Number(indice)]
@@ -313,7 +319,9 @@ const pendientesVisibles = computed(() =>
           voiceResolution('mueble-precio')?.snapshot !== JSON.stringify(pendingValue(p))
         )
       if (p.codigo === 'ESPESOR_SIN_COMPONENTE') {
-        const uid = espesoresConfirmados[p.indice]
+        const uid =
+          espesoresConfirmados[p.indice] ??
+          (p.resolucion?.tipo === 'COMPONENTE' ? undefined : undefined)
         const correction = correccionesEspesor[p.indice]
         const valor = correction?.valor ?? p.resolucion?.valor
         return !uid || !componentes.some((c) => c.uid === uid && sameThickness(c.espesor, valor))
@@ -336,6 +344,29 @@ const pendientesVisibles = computed(() =>
       return false
     }),
 )
+
+const pendientesPorSeccion = computed<Record<SeccionPendiente, typeof pendientesVisibles.value>>(
+  () => {
+    const grouped: Record<SeccionPendiente, typeof pendientesVisibles.value> = {
+      general: [],
+      estructura: [],
+      accesorios: [],
+      imagenes: [],
+      comercial: [],
+    }
+    for (const p of pendientesVisibles.value) {
+      grouped[seccionDePendiente(p)].push(p)
+    }
+    return grouped
+  },
+)
+
+const pendientesEnSeccionActiva = computed(() => {
+  if (!props.studio || (props.activeSection ?? 'general') === 'revision') {
+    return pendientesVisibles.value
+  }
+  return pendientesPorSeccion.value[(props.activeSection ?? 'general') as SeccionPendiente] ?? []
+})
 
 const reviewedVoiceFields = ref<
   Record<string, { state: 'edited' | 'reviewed'; value: string; snapshot?: string }>
@@ -725,6 +756,22 @@ function aplicarEspesor(p: PendienteAsistida & { indice: number }) {
   }
   espesoresConfirmados[p.indice] = uid
   delete correccionesEspesor[p.indice]
+  error.value = ''
+  changed()
+}
+function confirmarEspesorDirecto(p: PendienteAsistida & { indice: number }) {
+  const uid = confirmarEspesorComponente(p, componentes)
+  if (!uid) {
+    error.value = 'No se pudo confirmar el espesor del componente.'
+    return
+  }
+  const actual = componentes.find((c) => c.uid === uid)?.espesor
+  espesoresConfirmados[p.indice] = uid
+  if (actual && p.resolucion?.valor && !sameThickness(actual, p.resolucion.valor)) {
+    correccionesEspesor[p.indice] = { uid, valor: actual }
+  } else {
+    delete correccionesEspesor[p.indice]
+  }
   error.value = ''
   changed()
 }
@@ -1576,28 +1623,39 @@ function piezaTieneDetalles(pieza: ComponenteTecnico): boolean {
     pieza.material || pieza.espesor || pieza.color || pieza.dimensiones || pieza.atributos?.length,
   )
 }
+const tienePendientesBloqueantes = (seccion: SeccionPendiente) =>
+  pendientesPorSeccion.value[seccion].some((p) => p.bloqueante !== false)
+
 const estadoSecciones = computed<Record<SeccionStudio, 'pending' | 'issues' | 'complete'>>(() => ({
   general: erroresSecciones.value.general.length
     ? comercial.nombre.trim() || submitAttempted.value
       ? 'issues'
       : 'pending'
-    : 'complete',
+    : tienePendientesBloqueantes('general')
+      ? 'pending'
+      : 'complete',
   estructura: erroresSecciones.value.estructura.length
     ? 'issues'
-    : componentes.length
-      ? 'complete'
-      : 'pending',
+    : tienePendientesBloqueantes('estructura')
+      ? 'pending'
+      : componentes.length
+        ? 'complete'
+        : 'pending',
   accesorios: erroresSecciones.value.accesorios.length
     ? 'issues'
-    : accesorios.length || form.observaciones.trim()
-      ? 'complete'
-      : 'pending',
+    : tienePendientesBloqueantes('accesorios')
+      ? 'pending'
+      : accesorios.length || form.observaciones.trim()
+        ? 'complete'
+        : 'pending',
   comercial: erroresSecciones.value.comercial.length
     ? comercial.precio_unitario.trim() || submitAttempted.value
       ? 'issues'
       : 'pending'
-    : 'complete',
-  revision: 'pending',
+    : tienePendientesBloqueantes('comercial')
+      ? 'pending'
+      : 'complete',
+  revision: revisionCompleta.value && !pendientesVisibles.value.length ? 'complete' : 'pending',
 }))
 watch(estadoSecciones, (value) => emit('sectionStatus', value), { immediate: true })
 function dimensionSinModificar(medida: Medida): boolean {
@@ -1919,7 +1977,7 @@ watch(
     <div class="configurator-layout">
       <div class="configurator-fields">
         <aside
-          v-if="pendientesVisibles.length"
+          v-if="pendientesEnSeccionActiva.length"
           class="pending-summary"
           aria-label="Información pendiente"
           aria-live="polite"
@@ -1929,7 +1987,7 @@ watch(
               <AlertCircle :size="18" />
             </span>
             <div>
-              <h3>Información pendiente ({{ pendientesVisibles.length }})</h3>
+              <h3>Información pendiente ({{ pendientesEnSeccionActiva.length }})</h3>
               <p>
                 Revisa únicamente estos puntos detectados por el asistente; los campos en verde ya
                 quedaron listos.
@@ -1937,7 +1995,7 @@ watch(
             </div>
           </div>
           <ul class="pending-cards">
-            <li v-for="p in pendientesVisibles" :key="p.indice" class="pending-card">
+            <li v-for="p in pendientesEnSeccionActiva" :key="p.id ?? p.indice" class="pending-card">
               <p class="pending-card__message">
                 {{ limpiarMensajeAsistencia(p.mensaje, p.codigo) }}
               </p>
@@ -1959,17 +2017,39 @@ watch(
                   </select>
                 </label>
                 <div class="pending-card__actions">
-                  <Button variant="success" @click="aplicarEspesor(p)">
+                  <Button
+                    variant="success"
+                    :disabled="!puedeAplicarEspesor(p, destinosEspesor[p.indice], componentes)"
+                    @click="aplicarEspesor(p)"
+                  >
                     <CheckCircle2 :size="15" aria-hidden="true" />
                     Asignar espesor
                   </Button>
-                  <Button variant="info" @click="corregirEspesor(p)">
+                  <Button
+                    variant="info"
+                    :disabled="!puedeCorregirEspesor(p, destinosEspesor[p.indice], componentes)"
+                    @click="corregirEspesor(p)"
+                  >
                     <SlidersHorizontal :size="15" aria-hidden="true" />
                     Confirmar corrección de espesor
                   </Button>
                 </div>
               </div>
               <div class="pending-card__footer">
+                <Button
+                  v-if="
+                    p.codigo === 'ESPESOR_SIN_COMPONENTE' &&
+                    p.resolucion?.tipo === 'COMPONENTE' &&
+                    p.resolucion.campo === 'espesor' &&
+                    p.resolucion.valor
+                  "
+                  type="button"
+                  variant="success"
+                  @click="confirmarEspesorDirecto(p)"
+                >
+                  <CheckCircle2 :size="15" aria-hidden="true" />
+                  Confirmar {{ p.resolucion.valor }}
+                </Button>
                 <Button
                   v-if="fieldForPending(p)"
                   type="button"
@@ -3646,7 +3726,7 @@ watch(
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: var(--space-2);
 }
 .pending-discard-trigger {

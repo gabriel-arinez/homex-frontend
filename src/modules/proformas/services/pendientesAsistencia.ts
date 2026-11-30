@@ -35,6 +35,83 @@ export function sameThickness(a: unknown, b: unknown): boolean {
   return canonical !== null && canonical === normalizedThickness(b)
 }
 
+export type SeccionPendiente = 'general' | 'estructura' | 'accesorios' | 'imagenes' | 'comercial'
+
+export function seccionDePendiente(pendiente: PendienteAsistida): SeccionPendiente {
+  if (pendiente.seccion === 'precio') return 'comercial'
+  if (
+    pendiente.seccion === 'general' ||
+    pendiente.seccion === 'estructura' ||
+    pendiente.seccion === 'accesorios' ||
+    pendiente.seccion === 'imagenes'
+  ) {
+    return pendiente.seccion
+  }
+  const tipo = pendiente.resolucion?.tipo
+  const ruta = pendiente.ruta ?? ''
+  if (tipo === 'COMPONENTE' || tipo === 'ESPESOR_SIN_COMPONENTE' || ruta.includes('componentes')) {
+    return 'estructura'
+  }
+  if (ruta.includes('accesorios')) return 'accesorios'
+  if (ruta.includes('imagenes')) return 'imagenes'
+  if (
+    ruta.includes('precio') ||
+    ruta.startsWith('comercial.') ||
+    pendiente.codigo === 'NO_QUANTITY' ||
+    pendiente.codigo === 'INVALID_PRICE' ||
+    pendiente.codigo === 'TOTAL_NEGOCIADO' ||
+    pendiente.codigo === 'PRECIO_AMBIGUO'
+  ) {
+    return 'comercial'
+  }
+  return 'general'
+}
+
+export function puedeAplicarEspesor(
+  pendiente: PendienteAsistida,
+  uid: string | undefined,
+  componentes: ComponenteTecnico[],
+): boolean {
+  if (!uid) return false
+  const resolucion = pendiente.resolucion
+  if (resolucion?.tipo !== 'ESPESOR_SIN_COMPONENTE') return false
+  const valor = resolucion.valor?.trim()
+  if (!valor || normalizedThickness(valor) === null) return false
+  const componente = componentes.find((item) => item.uid === uid)
+  if (!componente) return false
+  const existente = componente.espesor?.trim()
+  return !existente || sameThickness(existente, valor)
+}
+
+export function puedeCorregirEspesor(
+  pendiente: PendienteAsistida,
+  uid: string | undefined,
+  componentes: ComponenteTecnico[],
+): boolean {
+  if (!uid) return false
+  const valor = componentes.find((item) => item.uid === uid)?.espesor?.trim()
+  if (!valor || normalizedThickness(valor) === null) return false
+  return !sameThickness(valor, pendiente.resolucion?.valor)
+}
+
+export function confirmarEspesorComponente(
+  pendiente: PendienteAsistida,
+  componentes: ComponenteTecnico[],
+): string | null {
+  const r = pendiente.resolucion
+  if (r?.tipo !== 'COMPONENTE' || r.campo !== 'espesor' || !r.uid) return null
+  const componente = componentes.find((c) => c.uid === r.uid)
+  if (!componente) return null
+  const propuesto = r.valor?.trim()
+  const actual = componente.espesor?.trim()
+  if (actual && normalizedThickness(actual) !== null) return componente.uid ?? null
+  if (propuesto && normalizedThickness(propuesto) !== null) {
+    componente.espesor = propuesto
+    return componente.uid ?? null
+  }
+  return null
+}
+
 type Medida = { clave: string; valor: string; unidad: string; original?: unknown }
 export function asignarEspesorPendiente(
   pendiente: PendienteAsistida,
@@ -78,7 +155,20 @@ export function pendienteResuelto(
     // Optional axis markers prevent another complete axis from resolving an inferred one.
     // Legacy component requests without a marker retain their existing behavior.
     if (r.campo === 'dimensiones' && r.valor) {
-      if (!['ancho', 'alto', 'largo', 'profundidad', 'diametro'].includes(r.valor)) return false
+      if (
+        ![
+          'ancho',
+          'alto',
+          'largo',
+          'profundidad',
+          'diametro',
+          'lado_1',
+          'lado_2',
+          'altura_total',
+          'ancho_meson',
+        ].includes(r.valor)
+      )
+        return false
       if (typeof valor !== 'string') return false
       const axis = r.valor === 'diametro' ? 'di[aá]metro' : r.valor
       const match = valor.match(
