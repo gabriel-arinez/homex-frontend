@@ -108,10 +108,10 @@ test('MP-0094 full semantic extraction, Confirmar 30 mm, API save, and reopen', 
   })
   expect(apiRes.status()).toBe(200)
   const quoteData = await apiRes.json()
-  const savedLine = quoteData.lineas[0]
+  const savedLine = quoteData.detalles[0]
   expect(Number(savedLine.cantidad)).toBe(10)
   expect(Number(savedLine.precio_unitario)).toBe(4600)
-  const techJson = JSON.stringify(savedLine.datos_tecnicos)
+  const techJson = JSON.stringify(savedLine.especificacion.datos_tecnicos)
   expect(techJson).toContain('30 mm')
   expect(techJson).toContain('Cajonería móvil')
   expect(techJson).toContain('2 cajones papeleros')
