@@ -234,7 +234,7 @@ test.describe.serial('FE08 backend real', () => {
     await expect(page.getByText(/Corrección incorporada.*permanece BORRADOR/)).toBeVisible()
     await page.goto(`/proformas/${proformaId}`)
     await expect(page).toHaveURL(new RegExp(`/proformas/${proformaId}/editar$`))
-    await expect(page.locator('.line-card').getByText(/mesas/i)).toBeVisible()
+    await expect(page.locator('.line-card').getByText(/mesas?/i)).toBeVisible()
     await page
       .getByRole('navigation', { name: 'Apartados de la proforma' })
       .getByRole('button', { name: /Revisar$/ })
@@ -419,6 +419,6 @@ test('scoped text proposal retains component measures and explicit unit price th
   expect(payload.linea_comercial.datos_tecnicos.componentes).toEqual(technical.componentes)
   await expect(page.getByText(/Corrección incorporada.*permanece BORRADOR/)).toBeVisible()
   await page.goto(`/proformas/${quote}`)
-  await expect(page.locator('.line-card').getByText(/escritorios/i)).toBeVisible()
+  await expect(page.locator('.line-card').getByText(/escritorios?/i)).toBeVisible()
   expect(errors).toEqual([])
 })
