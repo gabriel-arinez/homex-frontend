@@ -94,22 +94,64 @@ export function puedeCorregirEspesor(
   return !sameThickness(valor, pendiente.resolucion?.valor)
 }
 
+export function puedeConfirmarEspesorComponente(
+  pendiente: PendienteAsistida,
+  componentes: ComponenteTecnico[],
+): boolean {
+  const r = pendiente.resolucion
+  if (r?.tipo !== 'COMPONENTE' || r.campo !== 'espesor' || !r.uid) return false
+  const componente = componentes.find((c) => c.uid === r.uid)
+  if (!componente) return false
+  const propuesto = r.valor?.trim()
+  if (!propuesto || normalizedThickness(propuesto) === null) return false
+  const actual = componente.espesor?.trim()
+  return !actual || sameThickness(actual, propuesto)
+}
+
+export function hayConflictoEspesorComponente(
+  pendiente: PendienteAsistida,
+  componentes: ComponenteTecnico[],
+): boolean {
+  const r = pendiente.resolucion
+  if (r?.tipo !== 'COMPONENTE' || r.campo !== 'espesor' || !r.uid) return false
+  const componente = componentes.find((c) => c.uid === r.uid)
+  if (!componente) return false
+  const propuesto = r.valor?.trim()
+  const actual = componente.espesor?.trim()
+  return (
+    !!actual &&
+    normalizedThickness(actual) !== null &&
+    !!propuesto &&
+    normalizedThickness(propuesto) !== null &&
+    !sameThickness(actual, propuesto)
+  )
+}
+
 export function confirmarEspesorComponente(
+  pendiente: PendienteAsistida,
+  componentes: ComponenteTecnico[],
+): string | null {
+  if (!puedeConfirmarEspesorComponente(pendiente, componentes)) return null
+  const r = pendiente.resolucion!
+  const componente = componentes.find((c) => c.uid === r.uid)!
+  const propuesto = r.valor!.trim()
+  if (!componente.espesor?.trim()) {
+    componente.espesor = propuesto
+  }
+  return componente.uid ?? null
+}
+
+export function reemplazarEspesorComponente(
   pendiente: PendienteAsistida,
   componentes: ComponenteTecnico[],
 ): string | null {
   const r = pendiente.resolucion
   if (r?.tipo !== 'COMPONENTE' || r.campo !== 'espesor' || !r.uid) return null
   const componente = componentes.find((c) => c.uid === r.uid)
-  if (!componente) return null
   const propuesto = r.valor?.trim()
-  const actual = componente.espesor?.trim()
-  if (actual && normalizedThickness(actual) !== null) return componente.uid ?? null
-  if (propuesto && normalizedThickness(propuesto) !== null) {
-    componente.espesor = propuesto
-    return componente.uid ?? null
-  }
-  return null
+  if (!componente || !propuesto || normalizedThickness(propuesto) === null) return null
+  componente.espesor = propuesto
+  return componente.uid ?? null
 }
 
 type Medida = { clave: string; valor: string; unidad: string; original?: unknown }
@@ -196,13 +238,17 @@ export function pendienteResuelto(
         (a.tipo_entrada !== 'numero_unidad' ||
           (Number.isFinite(Number(a.valor)) && !!a.unidad?.trim())),
     )
-  if (r.tipo === 'DIMENSIONES_NUEVAS')
+  if (r.tipo === 'DIMENSIONES_NUEVAS') {
+    const propuesta = pendiente.propuesta as { ejes?: string[] } | null | undefined
+    const ejesObjetivo = Array.isArray(propuesta?.ejes) ? new Set(propuesta.ejes) : null
     return (
       medidas.filter((m) => {
         if (!completa(m)) return false
+        if (ejesObjetivo && !ejesObjetivo.has(m.clave)) return false
         const original = m.original as { valor?: unknown; unidad?: unknown } | undefined
         return !original || String(original.valor) !== m.valor || original.unidad !== m.unidad
       }).length >= (r.cantidad ?? 1)
     )
+  }
   return false
 }

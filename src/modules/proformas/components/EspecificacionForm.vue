@@ -49,9 +49,12 @@ import {
 import {
   asignarEspesorPendiente,
   confirmarEspesorComponente,
+  hayConflictoEspesorComponente,
   pendienteResuelto,
   puedeAplicarEspesor,
+  puedeConfirmarEspesorComponente,
   puedeCorregirEspesor,
+  reemplazarEspesorComponente,
   sameThickness,
   normalizedThickness,
   seccionDePendiente,
@@ -293,7 +296,30 @@ const confirmacionesPendientes = reactive<
 function requiereConfirmacionIndividual(p: PendienteAsistida): boolean {
   return p.resolucion?.tipo === 'OBSERVACIONES' || p.codigo === 'RECUPERACION_LEXICA'
 }
+function puedeConfirmarIndividual(p: PendienteAsistida & { indice: number }): boolean {
+  if (p.resolucion?.tipo === 'DIMENSIONES_NUEVAS') {
+    const required = p.resolucion.cantidad ?? 1
+    const orig = (originalPendingValues[p.indice] ?? {}) as Record<
+      string,
+      { valor?: unknown; unidad?: unknown }
+    >
+    const validChanged = medidas.filter((m) => {
+      if (
+        !Number.isFinite(Number(m.valor)) ||
+        Number(m.valor) <= 0 ||
+        !['mm', 'cm', 'm', 'pulgadas'].includes(m.unidad)
+      ) {
+        return false
+      }
+      const prev = orig[m.clave]
+      return !prev || String(prev.valor ?? '') !== m.valor || prev.unidad !== m.unidad
+    })
+    return validChanged.length >= required
+  }
+  return true
+}
 function confirmarPendienteIndividual(p: PendienteAsistida & { indice: number }) {
+  if (!puedeConfirmarIndividual(p)) return
   const actual = clonarTecnica(pendingValue(p))
   const original = originalPendingValues[p.indice] ?? null
   confirmacionesPendientes[p.indice] = {
@@ -762,18 +788,36 @@ function aplicarEspesor(p: PendienteAsistida & { indice: number }) {
 function confirmarEspesorDirecto(p: PendienteAsistida & { indice: number }) {
   const uid = confirmarEspesorComponente(p, componentes)
   if (!uid) {
-    error.value = 'No se pudo confirmar el espesor del componente.'
+    error.value = hayConflictoEspesorComponente(p, componentes)
+      ? 'El componente ya tiene un espesor diferente. Elige explícitamente cuál conservar.'
+      : 'No se pudo confirmar el espesor del componente.'
     return
   }
-  const actual = componentes.find((c) => c.uid === uid)?.espesor
   espesoresConfirmados[p.indice] = uid
-  if (actual && p.resolucion?.valor && !sameThickness(actual, p.resolucion.valor)) {
-    correccionesEspesor[p.indice] = { uid, valor: actual }
-  } else {
-    delete correccionesEspesor[p.indice]
-  }
+  delete correccionesEspesor[p.indice]
   error.value = ''
   changed()
+}
+function usarEspesorPropuesto(p: PendienteAsistida & { indice: number }) {
+  const uid = reemplazarEspesorComponente(p, componentes)
+  if (!uid) return
+  espesoresConfirmados[p.indice] = uid
+  delete correccionesEspesor[p.indice]
+  error.value = ''
+  changed()
+}
+function mantenerEspesorExistente(p: PendienteAsistida & { indice: number }) {
+  const uid = p.resolucion?.uid
+  const actual = componentes.find((c) => c.uid === uid)?.espesor?.trim()
+  if (!uid || !actual || normalizedThickness(actual) === null) return
+  espesoresConfirmados[p.indice] = uid
+  correccionesEspesor[p.indice] = { uid, valor: actual }
+  error.value = ''
+  changed()
+}
+function espesorActualComponente(p: PendienteAsistida): string {
+  const uid = p.resolucion?.uid
+  return componentes.find((c) => c.uid === uid)?.espesor?.trim() ?? ''
 }
 function corregirEspesor(p: PendienteAsistida & { indice: number }) {
   const uid = destinosEspesor[p.indice]
@@ -1068,6 +1112,7 @@ const originalPendingValues = (props.pendientesAsistencia ?? []).map((p) => {
   if (r?.tipo === 'DIMENSION') return clonarTecnica(dimensiones[r.clave ?? ''] ?? null)
   if (r?.tipo === 'DIMENSIONES_NUEVAS') return clonarTecnica(dimensiones)
   if (r?.tipo === 'OBSERVACIONES') return clonarTecnica(props.especificacion?.observaciones ?? null)
+  if (r?.tipo === 'COMPONENTE' && r.campo === 'espesor' && r.valor) return clonarTecnica(r.valor)
   if (p.codigo === 'RECUPERACION_LEXICA' && p.ruta === 'nombre')
     return clonarTecnica(props.detalle?.nombre ?? null)
   const value = pendingValue(p)
@@ -1776,14 +1821,15 @@ function submit(): boolean {
           humanVoiceDecision(props.voiceCaptureId!, {
             review_id: `pending:${indice}`,
             field: pendingField(p, indice),
-            evidence_ids: [],
+            evidence_ids: [...(p.evidencias ?? [])],
             estado: descartes[indice]
               ? 'descartado'
               : individual
                 ? individual.state === 'corrected'
                   ? 'corregido'
                   : 'confirmado'
-                : p.resolucion?.tipo === 'ESPESOR_SIN_COMPONENTE'
+                : p.resolucion?.tipo === 'ESPESOR_SIN_COMPONENTE' ||
+                    (p.resolucion?.tipo === 'COMPONENTE' && p.resolucion.campo === 'espesor')
                   ? correccionesEspesor[indice]
                     ? 'corregido'
                     : 'confirmado'
@@ -2035,16 +2081,44 @@ watch(
                   </Button>
                 </div>
               </div>
+              <div
+                v-if="
+                  p.codigo === 'ESPESOR_SIN_COMPONENTE' &&
+                  p.resolucion?.tipo === 'COMPONENTE' &&
+                  p.resolucion.campo === 'espesor' &&
+                  p.resolucion.valor &&
+                  hayConflictoEspesorComponente(p, componentes)
+                "
+                class="pending-card__conflict"
+                role="alert"
+              >
+                <p class="pending-card__message">
+                  Esta pieza ya tiene otro espesor ({{ espesorActualComponente(p) }}). Confirma cuál
+                  es el correcto.
+                </p>
+                <div class="pending-card__actions">
+                  <Button type="button" variant="success" @click="usarEspesorPropuesto(p)">
+                    <CheckCircle2 :size="15" aria-hidden="true" />
+                    Usar {{ p.resolucion.valor }}
+                  </Button>
+                  <Button type="button" variant="info" @click="mantenerEspesorExistente(p)">
+                    <SlidersHorizontal :size="15" aria-hidden="true" />
+                    Mantener {{ espesorActualComponente(p) }}
+                  </Button>
+                </div>
+              </div>
               <div class="pending-card__footer">
                 <Button
                   v-if="
                     p.codigo === 'ESPESOR_SIN_COMPONENTE' &&
                     p.resolucion?.tipo === 'COMPONENTE' &&
                     p.resolucion.campo === 'espesor' &&
-                    p.resolucion.valor
+                    p.resolucion.valor &&
+                    !hayConflictoEspesorComponente(p, componentes)
                   "
                   type="button"
                   variant="success"
+                  :disabled="!puedeConfirmarEspesorComponente(p, componentes)"
                   @click="confirmarEspesorDirecto(p)"
                 >
                   <CheckCircle2 :size="15" aria-hidden="true" />
@@ -2063,6 +2137,7 @@ watch(
                   v-if="requiereConfirmacionIndividual(p)"
                   type="button"
                   variant="success"
+                  :disabled="!puedeConfirmarIndividual(p)"
                   data-testid="confirmar-observacion"
                   @click="confirmarPendienteIndividual(p)"
                 >
