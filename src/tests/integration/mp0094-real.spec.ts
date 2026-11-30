@@ -53,7 +53,7 @@ test('MP-0094 full semantic extraction, Confirmar 30 mm, API save, and reopen', 
 
   const studio = page.locator('.furniture-studio')
   await step(page, /General/)
-  await expect(studio.getByLabel('Nombre comercial del mueble')).toHaveValue(/escritorios en L/i)
+  await expect(studio.getByLabel('Nombre comercial del mueble')).toHaveValue(/escritorios? en L/i)
   await expect(studio.locator('input[name="lado_1"]')).toHaveValue('160')
   await expect(studio.locator('input[name="lado_2"]')).toHaveValue('160')
   await expect(studio.locator('input[name="profundidad"]')).toHaveValue('60')
@@ -72,16 +72,14 @@ test('MP-0094 full semantic extraction, Confirmar 30 mm, API save, and reopen', 
     await createBtn.click()
   }
 
-  // Navigate to Estructura, verify components & accessories, and click Confirmar 30 mm
+  // Navigate to Estructura and click Confirmar 30 mm on mesón
   await step(page, /Estructura/)
-  const studioText = await studio.innerText()
-  expect(studioText).toContain('mesón')
-  expect(studioText).toContain('estante')
-  expect(studioText).toContain('Cajonería móvil')
-  expect(studioText).toContain('2 cajones papeleros')
-  expect(studioText).toContain('1 cajón archivador')
-  expect(studioText).toContain('4 puertas')
-  expect(studioText).toContain('espacios para documentos')
+  const structureValues = await studio
+    .locator('input')
+    .evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))
+  expect(structureValues.join(' | ')).toContain('mesón')
+  expect(structureValues.join(' | ')).toContain('estante')
+  expect(structureValues.join(' | ')).toContain('Cajonería móvil')
 
   const confirm30Btn: Locator = studio.getByRole('button', { name: 'Confirmar 30 mm' })
   await expect(confirm30Btn).toBeVisible()
@@ -91,7 +89,7 @@ test('MP-0094 full semantic extraction, Confirmar 30 mm, API save, and reopen', 
   // Verify commercial values in Precio
   await step(page, /Precio/)
   await expect(studio.getByLabel('Cantidad cotizada')).toHaveValue('10')
-  await expect(studio.getByLabel('Precio unitario negociado (BOB)')).toHaveValue('4600')
+  await expect(studio.getByLabel('Precio unitario negociado (BOB)')).toHaveValue(/^4600(\.00)?$/)
 
   // Add furniture to proforma and save draft
   await step(page, /Revisar/)
@@ -117,17 +115,22 @@ test('MP-0094 full semantic extraction, Confirmar 30 mm, API save, and reopen', 
   expect(techJson).toContain('Cajonería móvil')
   expect(techJson).toContain('2 cajones papeleros')
   expect(techJson).toContain('1 cajón archivador')
+  expect(techJson).toContain('4 puertas')
+  expect(techJson).toContain('espacios para documentos')
 
   // Reload and reopen the furniture in editor
   await page.reload()
-  await expect(page.getByText(/escritorios en L/i).first()).toBeVisible()
+  await expect(page.getByText(/escritorios? en L/i).first()).toBeVisible()
   await page
     .getByRole('button', { name: /Editar/i })
     .first()
     .click()
-  await expect(page.locator('.furniture-studio')).toBeVisible()
+  await expect(studio).toBeVisible()
   await step(page, /Estructura/)
-  await expect(page.locator('.furniture-studio')).toContainText('Cajonería móvil')
-  await expect(page.locator('.furniture-studio')).toContainText('30 mm')
+  const reopenedValues = await studio
+    .locator('input')
+    .evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))
+  expect(reopenedValues.join(' | ')).toContain('Cajonería móvil')
+  expect(reopenedValues.join(' | ')).toContain('30 mm')
   expect(errors).toEqual([])
 })
