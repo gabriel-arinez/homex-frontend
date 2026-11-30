@@ -696,6 +696,13 @@ export type GaleriaRespuesta = {
  */
 export type GranularidadEnum = 'diaria' | 'semanal' | 'mensual'
 
+/**
+ * * `INFO` - INFO
+ * * `REVIEW` - REVIEW
+ * * `ERROR` - ERROR
+ */
+export type GravedadEnum = 'INFO' | 'REVIEW' | 'ERROR'
+
 export type HistorialEstadoOrdenTrabajo = {
   readonly id: number
   readonly estado_anterior: number | null
@@ -1354,8 +1361,8 @@ export type PendienteAsistida = {
   id?: string
   resolucion?: ResolucionPendiente | null
   codigo: string
-  seccion?: 'general' | 'estructura' | 'accesorios' | 'imagenes' | 'precio' | 'revisar'
-  gravedad?: 'INFO' | 'REVIEW' | 'ERROR'
+  seccion?: SeccionEnum
+  gravedad?: GravedadEnum
   bloqueante?: boolean
   ruta: string
   mensaje: string
@@ -1815,6 +1822,17 @@ export type SaldosEntregadosMoneda = {
   moneda: string
   pedidos: Array<AlertaSaldoEntregado>
 }
+
+/**
+ * * `general` - general
+ * * `estructura` - estructura
+ * * `accesorios` - accesorios
+ * * `imagenes` - imagenes
+ * * `precio` - precio
+ * * `revisar` - revisar
+ */
+export type SeccionEnum =
+  'general' | 'estructura' | 'accesorios' | 'imagenes' | 'precio' | 'revisar'
 
 export type SerieMonetariaComercial = {
   moneda: string

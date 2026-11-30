@@ -5857,6 +5857,16 @@ components:
         * `diaria` - diaria
         * `semanal` - semanal
         * `mensual` - mensual
+    GravedadEnum:
+      enum:
+      - INFO
+      - REVIEW
+      - ERROR
+      type: string
+      description: |-
+        * `INFO` - INFO
+        * `REVIEW` - REVIEW
+        * `ERROR` - ERROR
     HistorialEstadoOrdenTrabajo:
       type: object
       properties:
@@ -7943,20 +7953,9 @@ components:
         codigo:
           type: string
         seccion:
-          type: string
-          enum:
-          - general
-          - estructura
-          - accesorios
-          - imagenes
-          - precio
-          - revisar
+          $ref: '#/components/schemas/SeccionEnum'
         gravedad:
-          type: string
-          enum:
-          - INFO
-          - REVIEW
-          - ERROR
+          $ref: '#/components/schemas/GravedadEnum'
         bloqueante:
           type: boolean
         ruta:
@@ -9442,6 +9441,22 @@ components:
       required:
       - moneda
       - pedidos
+    SeccionEnum:
+      enum:
+      - general
+      - estructura
+      - accesorios
+      - imagenes
+      - precio
+      - revisar
+      type: string
+      description: |-
+        * `general` - general
+        * `estructura` - estructura
+        * `accesorios` - accesorios
+        * `imagenes` - imagenes
+        * `precio` - precio
+        * `revisar` - revisar
     SerieMonetariaComercial:
       type: object
       properties:
