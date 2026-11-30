@@ -180,9 +180,12 @@ const comercial = reactive({
 const unidadComercialNombre = computed(
   () => props.unidades?.find((u) => String(u.id) === comercial.unidad)?.nombre ?? 'unidad',
 )
-const destinosEspesor = reactive<Record<number, string>>({})
-const espesoresConfirmados = reactive<Record<number, string>>({})
-const correccionesEspesor = reactive<Record<number, { uid: string; valor: string }>>({})
+function pendingKey(p: PendienteAsistida, indice: number): string {
+  return p.id ?? `pending:${indice}`
+}
+const destinosEspesor = reactive<Record<string, string>>({})
+const espesoresConfirmados = reactive<Record<string, string>>({})
+const correccionesEspesor = reactive<Record<string, { uid: string; valor: string }>>({})
 
 // El total dictado llega estructurado; nunca se extraen números de mensajes.
 type PendienteComercial = PendienteAsistida & {
@@ -250,29 +253,42 @@ watch(
   },
   { immediate: true, flush: 'sync' },
 )
-const motivosDescarte = reactive<Record<number, string>>({})
-const discardOpen = reactive<Record<number, boolean>>({})
+const motivosDescarte = reactive<Record<string, string>>({})
+const discardOpen = reactive<Record<string, boolean>>({})
 // Local human decisions never mutate the original NLP pending or its evidence.
-const descartes = reactive<Record<number, { pendiente: PendienteAsistida; motivo: string }>>({})
+const descartes = reactive<Record<string, { pendiente: PendienteAsistida; motivo: string }>>({})
+function pendingsSignature(list: PendienteAsistida[] | undefined): string {
+  const keys = (list ?? [])
+    .map((p, i) =>
+      JSON.stringify({
+        key: p.id ?? p.codigo,
+        codigo: p.codigo,
+        ruta: p.ruta,
+        resolucion: p.resolucion ?? null,
+        evidencias: p.evidencias ?? [],
+        ...(p.id ? {} : { i }),
+      }),
+    )
+    .sort()
+  return JSON.stringify(keys)
+}
 watch(
-  () => [props.voiceCaptureId ?? null, JSON.stringify(props.pendientesAsistencia ?? [])] as const,
+  () => [props.voiceCaptureId ?? null, pendingsSignature(props.pendientesAsistencia)] as const,
   (next, prev) => {
     if (prev && next[0] === prev[0] && next[1] === prev[1]) return
     reviewedVoiceFields.value = {}
-    for (const indice of Object.keys(descartes)) delete descartes[Number(indice)]
-    for (const indice of Object.keys(motivosDescarte)) delete motivosDescarte[Number(indice)]
-    for (const indice of Object.keys(destinosEspesor)) delete destinosEspesor[Number(indice)]
-    for (const indice of Object.keys(espesoresConfirmados))
-      delete espesoresConfirmados[Number(indice)]
-    for (const indice of Object.keys(correccionesEspesor))
-      delete correccionesEspesor[Number(indice)]
-    for (const indice of Object.keys(confirmacionesPendientes))
-      delete confirmacionesPendientes[Number(indice)]
+    for (const key of Object.keys(descartes)) delete descartes[key]
+    for (const key of Object.keys(motivosDescarte)) delete motivosDescarte[key]
+    for (const key of Object.keys(destinosEspesor)) delete destinosEspesor[key]
+    for (const key of Object.keys(espesoresConfirmados)) delete espesoresConfirmados[key]
+    for (const key of Object.keys(correccionesEspesor)) delete correccionesEspesor[key]
+    for (const key of Object.keys(confirmacionesPendientes)) delete confirmacionesPendientes[key]
   },
   { flush: 'sync' },
 )
 function descartarPendiente(p: PendienteAsistida & { indice: number }) {
-  const motivo = motivosDescarte[p.indice]?.trim()
+  const key = pendingKey(p, p.indice)
+  const motivo = motivosDescarte[key]?.trim()
   if (!motivo) {
     error.value = 'Indica el motivo para descartar esta observación.'
     return
@@ -286,12 +302,12 @@ function descartarPendiente(p: PendienteAsistida & { indice: number }) {
     error.value = 'Corrige el valor comercial obligatorio antes de descartar la observación.'
     return
   }
-  descartes[p.indice] = { pendiente: clonarTecnica(original), motivo }
+  descartes[key] = { pendiente: clonarTecnica(original), motivo }
   error.value = ''
   changed()
 }
 const confirmacionesPendientes = reactive<
-  Record<number, { state: 'confirmed' | 'corrected'; value: unknown }>
+  Record<string, { state: 'confirmed' | 'corrected'; value: unknown }>
 >({})
 function requiereConfirmacionIndividual(p: PendienteAsistida): boolean {
   return p.resolucion?.tipo === 'OBSERVACIONES' || p.codigo === 'RECUPERACION_LEXICA'
@@ -320,9 +336,10 @@ function puedeConfirmarIndividual(p: PendienteAsistida & { indice: number }): bo
 }
 function confirmarPendienteIndividual(p: PendienteAsistida & { indice: number }) {
   if (!puedeConfirmarIndividual(p)) return
+  const key = pendingKey(p, p.indice)
   const actual = clonarTecnica(pendingValue(p))
   const original = originalPendingValues[p.indice] ?? null
-  confirmacionesPendientes[p.indice] = {
+  confirmacionesPendientes[key] = {
     state: tecnicaIgual(actual, original) ? 'confirmed' : 'corrected',
     value: actual,
   }
@@ -333,8 +350,9 @@ const pendientesVisibles = computed(() =>
   (props.pendientesAsistencia ?? [])
     .map((p, indice) => ({ ...p, indice }))
     .filter((p) => {
+      const key = pendingKey(p, p.indice)
       if (esPendienteRuidoHistorico(p)) return false
-      if (descartes[p.indice]) return false
+      if (descartes[key]) return false
       if (p.codigo === 'TIPO_NO_RESUELTO') return !form.tipo_mueble
       if (p.codigo === 'NO_QUANTITY') return !cantidadValida.value
       if (p.codigo === 'TOTAL_NEGOCIADO' || p.codigo === 'INVALID_PRICE') return !precioValido.value
@@ -345,15 +363,13 @@ const pendientesVisibles = computed(() =>
           voiceResolution('mueble-precio')?.snapshot !== JSON.stringify(pendingValue(p))
         )
       if (p.codigo === 'ESPESOR_SIN_COMPONENTE') {
-        const uid =
-          espesoresConfirmados[p.indice] ??
-          (p.resolucion?.tipo === 'COMPONENTE' ? undefined : undefined)
-        const correction = correccionesEspesor[p.indice]
+        const uid = espesoresConfirmados[key]
+        const correction = correccionesEspesor[key]
         const valor = correction?.valor ?? p.resolucion?.valor
         return !uid || !componentes.some((c) => c.uid === uid && sameThickness(c.espesor, valor))
       }
       if (requiereConfirmacionIndividual(p)) {
-        const confirmacion = confirmacionesPendientes[p.indice]
+        const confirmacion = confirmacionesPendientes[key]
         if (!confirmacion) return true
         return !tecnicaIgual(confirmacion.value, pendingValue(p))
       }
@@ -705,7 +721,7 @@ const voiceReview = computed(() => {
     if (previous >= 0) fields.splice(previous, 1)
     fields.push({
       field,
-      state: descartes[pending.indice]
+      state: descartes[pendingKey(pending, pending.indice)]
         ? 'discarded'
         : pendientesVisibles.value.some((p) => p.indice === pending.indice)
           ? 'pending'
@@ -774,18 +790,20 @@ async function reviewPending(p: PendienteAsistida) {
 }
 
 function aplicarEspesor(p: PendienteAsistida & { indice: number }) {
-  const uid = destinosEspesor[p.indice]
+  const key = pendingKey(p, p.indice)
+  const uid = destinosEspesor[key]
   if (!uid || !asignarEspesorPendiente(p, uid, componentes)) {
     error.value =
       'Seleccione un componente válido. No se reemplazará un espesor diferente sin revisión.'
     return
   }
-  espesoresConfirmados[p.indice] = uid
-  delete correccionesEspesor[p.indice]
+  espesoresConfirmados[key] = uid
+  delete correccionesEspesor[key]
   error.value = ''
   changed()
 }
 function confirmarEspesorDirecto(p: PendienteAsistida & { indice: number }) {
+  const key = pendingKey(p, p.indice)
   const uid = confirmarEspesorComponente(p, componentes)
   if (!uid) {
     error.value = hayConflictoEspesorComponente(p, componentes)
@@ -793,25 +811,27 @@ function confirmarEspesorDirecto(p: PendienteAsistida & { indice: number }) {
       : 'No se pudo confirmar el espesor del componente.'
     return
   }
-  espesoresConfirmados[p.indice] = uid
-  delete correccionesEspesor[p.indice]
+  espesoresConfirmados[key] = uid
+  delete correccionesEspesor[key]
   error.value = ''
   changed()
 }
 function usarEspesorPropuesto(p: PendienteAsistida & { indice: number }) {
+  const key = pendingKey(p, p.indice)
   const uid = reemplazarEspesorComponente(p, componentes)
   if (!uid) return
-  espesoresConfirmados[p.indice] = uid
-  delete correccionesEspesor[p.indice]
+  espesoresConfirmados[key] = uid
+  delete correccionesEspesor[key]
   error.value = ''
   changed()
 }
 function mantenerEspesorExistente(p: PendienteAsistida & { indice: number }) {
+  const key = pendingKey(p, p.indice)
   const uid = p.resolucion?.uid
   const actual = componentes.find((c) => c.uid === uid)?.espesor?.trim()
   if (!uid || !actual || normalizedThickness(actual) === null) return
-  espesoresConfirmados[p.indice] = uid
-  correccionesEspesor[p.indice] = { uid, valor: actual }
+  espesoresConfirmados[key] = uid
+  correccionesEspesor[key] = { uid, valor: actual }
   error.value = ''
   changed()
 }
@@ -820,7 +840,8 @@ function espesorActualComponente(p: PendienteAsistida): string {
   return componentes.find((c) => c.uid === uid)?.espesor?.trim() ?? ''
 }
 function corregirEspesor(p: PendienteAsistida & { indice: number }) {
-  const uid = destinosEspesor[p.indice]
+  const key = pendingKey(p, p.indice)
+  const uid = destinosEspesor[key]
   const valor = componentes.find((c) => c.uid === uid)?.espesor
   if (
     !uid ||
@@ -832,8 +853,8 @@ function corregirEspesor(p: PendienteAsistida & { indice: number }) {
       'Seleccione un componente con un espesor corregido válido y diferente del original.'
     return
   }
-  espesoresConfirmados[p.indice] = uid
-  correccionesEspesor[p.indice] = { uid, valor }
+  espesoresConfirmados[key] = uid
+  correccionesEspesor[key] = { uid, valor }
   error.value = ''
   changed()
 }
@@ -1063,8 +1084,10 @@ function pendingField(p: PendienteAsistida, indice: number): string {
   if (r?.tipo === 'OBSERVACIONES') return 'observaciones'
   if (p.codigo === 'RECUPERACION_LEXICA' && p.ruta === 'nombre') return 'nombre'
   if (r?.tipo === 'DIMENSIONES_NUEVAS') return 'dimensiones'
-  if (r?.tipo === 'ESPESOR_SIN_COMPONENTE')
-    return `componentes.${espesoresConfirmados[indice] ?? destinosEspesor[indice] ?? ''}.espesor`
+  if (r?.tipo === 'ESPESOR_SIN_COMPONENTE') {
+    const key = pendingKey(p, indice)
+    return `componentes.${espesoresConfirmados[key] ?? destinosEspesor[key] ?? ''}.espesor`
+  }
   if (p.codigo === 'NO_QUANTITY') return 'cantidad'
   if (['INVALID_PRICE', 'TOTAL_NEGOCIADO', 'PRECIO_AMBIGUO'].includes(p.codigo))
     return 'precio_unitario'
@@ -1095,7 +1118,7 @@ function pendingValue(p: PendienteAsistida): unknown {
     )
   if (r?.tipo === 'ESPESOR_SIN_COMPONENTE') {
     const indice = (props.pendientesAsistencia ?? []).indexOf(p)
-    const uid = espesoresConfirmados[indice]
+    const uid = espesoresConfirmados[pendingKey(p, indice)]
     return componentes.find((c) => c.uid === uid)?.espesor ?? r.valor ?? null
   }
   if (p.codigo === 'NO_QUANTITY') return comercial.cantidad
@@ -1143,11 +1166,15 @@ if (Array.isArray(base.revision_humana_voz)) {
     )
       continue
     for (const decision of audit.decisiones ?? []) {
-      const indice = Number(decision.review_id.replace('pending:', ''))
-      if (Number.isInteger(indice) && props.pendientesAsistencia?.[indice]) {
-        originalPendingValues[indice] = clonarTecnica(decision.valor_original)
-        const p = props.pendientesAsistencia[indice]!
-        if (p.resolucion?.tipo === 'ESPESOR_SIN_COMPONENTE') delete correccionesEspesor[indice]
+      const matchedIdx = (props.pendientesAsistencia ?? []).findIndex(
+        (item, i) =>
+          pendingKey(item, i) === decision.review_id || `pending:${i}` === decision.review_id,
+      )
+      if (matchedIdx >= 0 && props.pendientesAsistencia?.[matchedIdx]) {
+        originalPendingValues[matchedIdx] = clonarTecnica(decision.valor_original)
+        const p = props.pendientesAsistencia[matchedIdx]!
+        const key = pendingKey(p, matchedIdx)
+        if (p.resolucion?.tipo === 'ESPESOR_SIN_COMPONENTE') delete correccionesEspesor[key]
         if (
           p.resolucion?.tipo === 'ESPESOR_SIN_COMPONENTE' &&
           decision.estado === 'corregido' &&
@@ -1155,11 +1182,11 @@ if (Array.isArray(base.revision_humana_voz)) {
           typeof decision.valor_final === 'string'
         ) {
           const uid = decision.field?.split('.')[1]
-          if (uid) correccionesEspesor[indice] = { uid, valor: decision.valor_final }
+          if (uid) correccionesEspesor[key] = { uid, valor: decision.valor_final }
         }
         const field = fieldForPending(p)
         if (requiereConfirmacionIndividual(p) && decision.estado !== 'descartado') {
-          confirmacionesPendientes[indice] = {
+          confirmacionesPendientes[key] = {
             state: decision.estado === 'corregido' ? 'corrected' : 'confirmed',
             value: clonarTecnica(decision.valor_final ?? null),
           }
@@ -1190,11 +1217,13 @@ if (Array.isArray(base.revision_humana_voz)) {
         typeof decision.motivo === 'string' &&
         decision.motivo.trim() &&
         tecnicaIgual(original, props.pendientesAsistencia?.[decision.indice])
-      )
-        descartes[decision.indice] = {
+      ) {
+        const p = props.pendientesAsistencia![decision.indice]!
+        descartes[pendingKey(p, decision.indice)] = {
           pendiente: decision.pendiente_original,
           motivo: decision.motivo,
         }
+      }
     }
     for (const value of Array.isArray(audit.asignaciones_espesor)
       ? audit.asignaciones_espesor
@@ -1208,8 +1237,10 @@ if (Array.isArray(base.revision_humana_voz)) {
       if (
         typeof decision.componente_uid === 'string' &&
         tecnicaIgual(decision.pendiente_original, props.pendientesAsistencia?.[decision.indice])
-      )
-        espesoresConfirmados[decision.indice] = decision.componente_uid
+      ) {
+        const p = props.pendientesAsistencia![decision.indice]!
+        espesoresConfirmados[pendingKey(p, decision.indice)] = decision.componente_uid
+      }
     }
   }
 }
@@ -1814,15 +1845,16 @@ function submit(): boolean {
     ? (props.pendientesAsistencia ?? []).flatMap((p, indice) => {
         if (esPendienteRuidoHistorico(p)) return []
         if (pendientesVisibles.value.some((item) => item.indice === indice)) return []
+        const key = pendingKey(p, indice)
         const field = fieldForPending(p)
         const state = field ? voiceResolution(field)?.state : undefined
-        const individual = confirmacionesPendientes[indice]
+        const individual = confirmacionesPendientes[key]
         return [
           humanVoiceDecision(props.voiceCaptureId!, {
-            review_id: `pending:${indice}`,
+            review_id: key,
             field: pendingField(p, indice),
             evidence_ids: [...(p.evidencias ?? [])],
-            estado: descartes[indice]
+            estado: descartes[key]
               ? 'descartado'
               : individual
                 ? individual.state === 'corrected'
@@ -1830,7 +1862,7 @@ function submit(): boolean {
                   : 'confirmado'
                 : p.resolucion?.tipo === 'ESPESOR_SIN_COMPONENTE' ||
                     (p.resolucion?.tipo === 'COMPONENTE' && p.resolucion.campo === 'espesor')
-                  ? correccionesEspesor[indice]
+                  ? correccionesEspesor[key]
                     ? 'corregido'
                     : 'confirmado'
                   : state === 'reviewed' &&
@@ -1839,8 +1871,8 @@ function submit(): boolean {
                     ? 'confirmado'
                     : 'corregido',
             valor_original: originalPendingValues[indice] ?? null,
-            valor_final: descartes[indice] ? null : clonarTecnica(pendingValue(p)),
-            ...(descartes[indice] ? { motivo: descartes[indice]!.motivo } : {}),
+            valor_final: descartes[key] ? null : clonarTecnica(pendingValue(p)),
+            ...(descartes[key] ? { motivo: descartes[key]!.motivo } : {}),
           }),
         ]
       })
@@ -1884,17 +1916,35 @@ function submit(): boolean {
     const snapshot = {
       captura_asistida_id: props.voiceCaptureId ?? null,
       pendientes_originales: clonarTecnica(props.pendientesAsistencia ?? []),
-      asignaciones_espesor: Object.entries(espesoresConfirmados).map(([indice, uid]) => ({
-        indice: Number(indice),
-        componente_uid: uid,
-        pendiente_original: clonarTecnica(props.pendientesAsistencia?.[Number(indice)]),
-      })),
-      descartes: Object.entries(descartes).map(([indice, decision]) => ({
-        indice: Number(indice),
-        pendiente_original: clonarTecnica(decision.pendiente),
-        motivo: decision.motivo,
-        accion_humana: 'descartado',
-      })),
+      asignaciones_espesor: Object.entries(espesoresConfirmados).flatMap(([key, uid]) => {
+        const indice = (props.pendientesAsistencia ?? []).findIndex(
+          (item, i) => pendingKey(item, i) === key,
+        )
+        return indice >= 0
+          ? [
+              {
+                indice,
+                componente_uid: uid,
+                pendiente_original: clonarTecnica(props.pendientesAsistencia?.[indice]),
+              },
+            ]
+          : []
+      }),
+      descartes: Object.entries(descartes).flatMap(([key, decision]) => {
+        const indice = (props.pendientesAsistencia ?? []).findIndex(
+          (item, i) => pendingKey(item, i) === key,
+        )
+        return indice >= 0
+          ? [
+              {
+                indice,
+                pendiente_original: clonarTecnica(decision.pendiente),
+                motivo: decision.motivo,
+                accion_humana: 'descartado',
+              },
+            ]
+          : []
+      }),
       decisiones,
     }
     nextVoiceAuditHistory = appendVoiceAudit(voiceAuditHistory, snapshot)
@@ -2055,7 +2105,10 @@ watch(
               >
                 <label>
                   <span>Componente para {{ p.resolucion.valor }}</span>
-                  <select v-model="destinosEspesor[p.indice]" :id="`espesor-destino-${p.indice}`">
+                  <select
+                    v-model="destinosEspesor[pendingKey(p, p.indice)]"
+                    :id="`espesor-destino-${p.indice}`"
+                  >
                     <option value="">Seleccione un componente</option>
                     <option v-for="c in componentes" :key="c.uid" :value="c.uid">
                       {{ c.nombre }}
@@ -2065,7 +2118,9 @@ watch(
                 <div class="pending-card__actions">
                   <Button
                     variant="success"
-                    :disabled="!puedeAplicarEspesor(p, destinosEspesor[p.indice], componentes)"
+                    :disabled="
+                      !puedeAplicarEspesor(p, destinosEspesor[pendingKey(p, p.indice)], componentes)
+                    "
                     @click="aplicarEspesor(p)"
                   >
                     <CheckCircle2 :size="15" aria-hidden="true" />
@@ -2073,7 +2128,13 @@ watch(
                   </Button>
                   <Button
                     variant="info"
-                    :disabled="!puedeCorregirEspesor(p, destinosEspesor[p.indice], componentes)"
+                    :disabled="
+                      !puedeCorregirEspesor(
+                        p,
+                        destinosEspesor[pendingKey(p, p.indice)],
+                        componentes,
+                      )
+                    "
                     @click="corregirEspesor(p)"
                   >
                     <SlidersHorizontal :size="15" aria-hidden="true" />
@@ -2153,18 +2214,20 @@ watch(
                 <button
                   type="button"
                   class="pending-discard-trigger"
-                  :aria-expanded="Boolean(discardOpen[p.indice])"
-                  @click="discardOpen[p.indice] = !discardOpen[p.indice]"
+                  :aria-expanded="Boolean(discardOpen[pendingKey(p, p.indice)])"
+                  @click="
+                    discardOpen[pendingKey(p, p.indice)] = !discardOpen[pendingKey(p, p.indice)]
+                  "
                 >
                   <Trash2 :size="14" aria-hidden="true" />
-                  {{ discardOpen[p.indice] ? 'Cancelar descarte' : 'Descartar' }}
+                  {{ discardOpen[pendingKey(p, p.indice)] ? 'Cancelar descarte' : 'Descartar' }}
                 </button>
               </div>
-              <div v-show="discardOpen[p.indice]" class="pending-discard-form">
+              <div v-show="discardOpen[pendingKey(p, p.indice)]" class="pending-discard-form">
                 <label>
                   <span>Motivo de descarte</span>
                   <input
-                    v-model="motivosDescarte[p.indice]"
+                    v-model="motivosDescarte[pendingKey(p, p.indice)]"
                     :name="`descarte-${p.indice}`"
                     placeholder="Indica por qué no aplica…"
                   />

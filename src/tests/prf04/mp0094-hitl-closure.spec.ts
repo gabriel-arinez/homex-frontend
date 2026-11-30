@@ -186,10 +186,12 @@ describe('MP-0094 HITL closure', () => {
     await select.setValue('uid-meson')
     expect((select.element as HTMLSelectElement).value).toBe('uid-meson')
 
-    // Equivalent array reference update must NOT wipe out the dropdown selection
-    await wrapper.setProps({ pendientesAsistencia: structuredClone(pendings) })
+    // Equivalent array reference update AND reordering must NOT wipe out the dropdown selection
+    await wrapper.setProps({
+      pendientesAsistencia: [structuredClone(pendings[1]!), structuredClone(pendings[0]!)],
+    })
     await nextTick()
-    expect((wrapper.get('select#espesor-destino-1').element as HTMLSelectElement).value).toBe(
+    expect((wrapper.get('select#espesor-destino-0').element as HTMLSelectElement).value).toBe(
       'uid-meson',
     )
 
@@ -224,9 +226,15 @@ describe('MP-0094 HITL closure', () => {
         ]
       | undefined
     const decisiones = saveArgs?.[0]?.datos_tecnicos?.revision_humana_voz?.[0]?.decisiones ?? []
-    expect(decisiones[0]?.evidence_ids).toEqual(['c9'])
-    expect(decisiones[0]?.estado).toBe('confirmado')
-    expect(decisiones[0]?.valor_final).toBe('30 mm')
-    expect(decisiones[1]?.evidence_ids).toEqual(['c10'])
+    const decMeson = decisiones.find(
+      (d) => (d as { review_id?: string }).review_id === 'pending-espesor_sin_componente-abc12345',
+    )
+    expect(decMeson?.evidence_ids).toEqual(['c9'])
+    expect(decMeson?.estado).toBe('confirmado')
+    expect(decMeson?.valor_final).toBe('30 mm')
+    const decEstante = decisiones.find(
+      (d) => (d as { review_id?: string }).review_id === 'pending-espesor_sin_componente-def67890',
+    )
+    expect(decEstante?.evidence_ids).toEqual(['c10'])
   })
 })
