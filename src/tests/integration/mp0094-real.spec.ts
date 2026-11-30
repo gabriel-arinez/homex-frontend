@@ -1,95 +1,133 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const MP_0094 =
-  'Diez escritorios en ele, de un metro sesenta por un metro sesenta de largo, ' +
-  'sesenta centímetros de profundidad y dos metros de alto. Melamina de quince milímetros, ' +
-  'mesón engrosado a treinta y tapacantos de PVC. Bandeja para teclado con rieles telescópicos, ' +
-  'porta CPU móvil, estante de cuatro puertas y espacios para documentos. ' +
-  'Cajonería móvil con dos cajones papeleros y uno archivador, rieles telescópicos, ' +
-  'jaladores metálicos y chapa de seguridad. Color a elección. ' +
-  'Precio unitario de cuatro mil seiscientos bolivianos.'
+  'Diez escritorios en ele, de un metro sesenta por un metro sesenta de largo, sesenta centímetros de profundidad y dos metros de alto. Melamina de quince milímetros, mesón engrosado a treinta y tapacantos de PVC. Bandeja para teclado con rieles telescópicos, porta CPU móvil, estante de cuatro puertas y espacios para documentos. Cajonería móvil con dos cajones papeleros y uno archivador, rieles telescópicos, jaladores metálicos y chapa de seguridad. Color a elección. Precio unitario de cuatro mil seiscientos bolivianos.'
 
-async function login(page: Page) {
-  const consoleErrors: string[] = []
-  page.on('console', (message) => {
-    if (message.type() === 'error') consoleErrors.push(message.text())
+async function step(page: Page, name: string | RegExp) {
+  await page
+    .getByRole('navigation', { name: 'Apartados del mueble a pedido' })
+    .getByRole('button', { name })
+    .click()
+}
+
+test('MP-0094 full semantic extraction, Confirmar 30 mm, API save, and reopen', async ({
+  page,
+}) => {
+  test.setTimeout(300_000)
+  if (!process.env.HOMEX_PRF04_AUDIO)
+    throw new Error('Falta HOMEX_PRF04_AUDIO para integración real.')
+
+  const errors: string[] = []
+  let authHeader = ''
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
   })
-  page.on('pageerror', (error) => consoleErrors.push(error.message))
+  page.on('request', (r) => {
+    const auth = r.headers()['authorization']
+    if (auth) authHeader = auth
+  })
+
   await page.goto('/login')
   await page.getByLabel('Usuario').fill('fe08-admin')
   await page.getByLabel('Contraseña').fill('fe08-integration-only')
   await page.getByRole('button', { name: 'Ingresar' }).click()
   await expect(page).toHaveURL(/\/resumen$/)
-  return consoleErrors
-}
 
-async function createDraft(page: Page, title: string) {
   await page.goto('/proformas/nueva')
-  await page.getByRole('button', { name: /Cliente$/ }).click()
-  await page.getByRole('radio', { name: /Existente/ }).check()
-  await page.getByRole('combobox', { name: 'Cliente existente' }).focus()
-  await page.getByRole('option', { name: /Cliente Integración FE08/ }).click()
-  await page.getByRole('button', { name: /Condiciones$/ }).click()
-  await page.getByLabel('Título').fill(title)
-  await page.getByLabel('Adelanto (%)').fill('50')
-  await page.getByLabel('Plazo de entrega').fill('15 días hábiles')
-  await page.getByLabel('Validez de la oferta (días)').fill('30')
+  await page.getByRole('button', { name: 'Añadir ítem' }).click()
+  await page.getByRole('button', { name: 'Mueble a pedido' }).click()
+  await page.getByRole('button', { name: 'Completar por voz' }).click()
+
+  const assistant = page.getByRole('dialog', { name: 'Completar mueble por voz' })
+  await expect(assistant).toBeVisible()
+  await assistant
+    .getByLabel('Archivo de audio para transcribir')
+    .setInputFiles(process.env.HOMEX_PRF04_AUDIO)
+
+  const transcript = assistant.getByLabel('Revisar y corregir transcripción')
+  await expect(transcript).toBeVisible({ timeout: 240_000 })
+  await transcript.fill(MP_0094)
+  await assistant.getByRole('button', { name: 'Procesar y aplicar', exact: true }).click()
+  await expect(assistant.locator('textarea')).toHaveCount(0, { timeout: 60_000 })
+
+  const studio = page.locator('.furniture-studio')
+  await step(page, /General/)
+  await expect(studio.getByLabel('Nombre comercial del mueble')).toHaveValue(/escritorios en L/i)
+  await expect(studio.locator('input[name="lado_1"]')).toHaveValue('160')
+  await expect(studio.locator('input[name="lado_2"]')).toHaveValue('160')
+  await expect(studio.locator('input[name="profundidad"]')).toHaveValue('60')
+  await expect(studio.locator('input[name="alto"]')).toHaveValue('2')
+
+  // Resolve TIPO_NO_RESUELTO by selecting or creating Escritorio
+  const typeInput = studio.locator('#tipo-mueble-buscador')
+  await typeInput.click()
+  await typeInput.fill('Escritorio')
+  const existingOption = page.getByRole('option', { name: /^Escritorio$/i }).first()
+  if ((await existingOption.count()) > 0) {
+    await existingOption.click()
+  } else {
+    const createBtn = page.getByRole('button', { name: /Crear/i }).first()
+    await expect(createBtn).toBeVisible()
+    await createBtn.click()
+  }
+
+  // Navigate to Estructura, verify components & accessories, and click Confirmar 30 mm
+  await step(page, /Estructura/)
+  const studioText = await studio.innerText()
+  expect(studioText).toContain('mesón')
+  expect(studioText).toContain('estante')
+  expect(studioText).toContain('Cajonería móvil')
+  expect(studioText).toContain('2 cajones papeleros')
+  expect(studioText).toContain('1 cajón archivador')
+  expect(studioText).toContain('4 puertas')
+  expect(studioText).toContain('espacios para documentos')
+
+  const confirm30Btn: Locator = studio.getByRole('button', { name: 'Confirmar 30 mm' })
+  await expect(confirm30Btn).toBeVisible()
+  await confirm30Btn.click()
+  await expect(confirm30Btn).toHaveCount(0)
+
+  // Verify commercial values in Precio
+  await step(page, /Precio/)
+  await expect(studio.getByLabel('Cantidad cotizada')).toHaveValue('10')
+  await expect(studio.getByLabel('Precio unitario negociado (BOB)')).toHaveValue('4600')
+
+  // Add furniture to proforma and save draft
+  await step(page, /Revisar/)
+  await studio.getByRole('button', { name: 'Agregar mueble a la proforma' }).click()
+  await expect(page.getByRole('heading', { name: 'Nueva proforma' })).toBeVisible()
+
   await page.getByRole('button', { name: 'Guardar borrador' }).click()
   await expect(page).toHaveURL(/\/proformas\/\d+\/editar$/)
-  const segments = new URL(page.url()).pathname.split('/').filter(Boolean)
-  return Number(segments[segments.length - 2])
-}
+  const quoteId = page.url().match(/\/proformas\/(\d+)\/editar$/)?.[1]
+  expect(quoteId).toBeTruthy()
 
-test('MP-0094 full semantic extraction, HITL confirmation, API save, and reopen', async ({
-  page,
-}) => {
-  const errors = await login(page)
-  const quote = await createDraft(page, 'MP-0094 real integration')
-
-  await page.goto('/capturas/nueva')
-  await page.getByLabel('Proforma').fill(String(quote))
-  await page.getByLabel('Texto', { exact: true }).check()
-  await page.getByLabel('Texto dictado o escrito').fill(MP_0094)
-  await page.getByRole('button', { name: 'Enviar a procesamiento' }).click()
-
-  await expect(page).toHaveURL(/\/capturas\/\d+$/)
-  await expect(page.getByText('Propuesta IA · requiere revisión')).toBeVisible()
-  await expect(page.getByRole('spinbutton', { name: 'Cantidad', exact: true })).toHaveValue('10')
-  await expect(page.getByRole('spinbutton', { name: 'Precio unitario' })).toHaveValue('4600.00')
-
-  const technicalInput = page.locator('textarea[aria-describedby="datos-tecnicos-ayuda"]')
-  const technical = JSON.parse(await technicalInput.inputValue())
-  expect(technical.caracteristicas_generales.dimensiones).toMatchObject({
-    lado_1: '160 cm',
-    lado_2: '160 cm',
-    alto: '2 m',
-    profundidad: '60 cm',
+  // Verify persisted payload via backend API
+  const apiRes = await page.request.get(`/api/v1/proformas/${quoteId}/`, {
+    headers: { authorization: authHeader },
   })
-  expect(technical.caracteristicas_generales.atributos).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ nombre: 'Material', valor: 'Melamina' }),
-      expect.objectContaining({ nombre: 'Espesor', valor: '15 mm' }),
-    ]),
-  )
-  const compNames = technical.componentes.map((c: { nombre: string }) => c.nombre)
-  expect(compNames).toEqual(expect.arrayContaining(['mesón', 'estante', 'Cajonería móvil']))
-  const compJson = JSON.stringify(technical.componentes)
-  expect(compJson).toContain('2 cajones papeleros')
-  expect(compJson).toContain('1 cajón archivador')
-  expect(compJson).toContain('4 puertas')
-  expect(compJson).toContain('espacios para documentos')
+  expect(apiRes.status()).toBe(200)
+  const quoteData = await apiRes.json()
+  const savedLine = quoteData.lineas[0]
+  expect(savedLine.cantidad).toBe('10.00')
+  expect(savedLine.precio_unitario).toBe('4600.00')
+  const techJson = JSON.stringify(savedLine.datos_tecnicos)
+  expect(techJson).toContain('30 mm')
+  expect(techJson).toContain('Cajonería móvil')
+  expect(techJson).toContain('2 cajones papeleros')
+  expect(techJson).toContain('1 cajón archivador')
 
-  // Confirm review and persist line item to proforma
-  const confirmReq = page.waitForResponse(
-    (r) => /\/capturas\/\d+\/confirmar\/$/.test(new URL(r.url()).pathname) && r.status() === 200,
-  )
-  await page.getByRole('button', { name: 'Revisar y confirmar' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Confirmar revisión' }).click()
-  await confirmReq
-  await expect(page.getByText(/Corrección incorporada.*permanece BORRADOR/)).toBeVisible()
-
-  // Reopen proforma and verify persisted furniture
-  await page.goto(`/proformas/${quote}`)
-  await expect(page.locator('.line-card').getByText(/escritorios? en L/i)).toBeVisible()
+  // Reload and reopen the furniture in editor
+  await page.reload()
+  await expect(page.getByText(/escritorios en L/i).first()).toBeVisible()
+  await page
+    .getByRole('button', { name: /Editar/i })
+    .first()
+    .click()
+  await expect(page.locator('.furniture-studio')).toBeVisible()
+  await step(page, /Estructura/)
+  await expect(page.locator('.furniture-studio')).toContainText('Cajonería móvil')
+  await expect(page.locator('.furniture-studio')).toContainText('30 mm')
   expect(errors).toEqual([])
 })
