@@ -109,3 +109,13 @@ No production, Docker, Cloudflare, homex-deploy, push, PR or merge authorized.
 Only prior unauthenticated public PyPI locked-download permission exists; no remote
 CI/SSH/GitHub session permission is inferred. No authoritative Engram runtime identity
 was available: attributed writes were prohibited, mirror pending, no substitute session.
+
+## Later authorization: publish candidate branches only
+
+After the development stop, the user explicitly authorized configured Git
+credentials to push the14candidate branches to the three exact GitHub origins
+(gabriel-arinez/homex-frontend, homex-backend and homex-nlp), and verify their refs.
+No force, main changes, PR/merge, workflow dispatch or deployment authorized.
+See task log L39 and artifact `remote-publication-001` for the observed result.
+This supersedes the earlier no-push boundary only for this bounded publication;
+it does not authorize more implementation or unrelated remote operations.
