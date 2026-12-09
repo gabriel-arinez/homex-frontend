@@ -531,3 +531,19 @@ MP0087wholeASR again says13200.00 while separate human listening reference says3
 Needs your decision: absent a validated selective acoustic numeric signal, should every dictated price require a direct amount confirmation until such a control is validated? This is a commercial-safety/manual-friction tradeoff, NOT unit-versus-total modality review for quantityone. No policy is imposed; no avg_logprob threshold or probability invented. Ask one focused question and stop for the user's decision. On response, record it verbatim, update affected S5/S12 intent and resume remaining authorized T4–T14; no generic continue required. New full comparison/frontend-helper replay,039consumer synchronization, complete semantic references/22matrix, dimensions/catalog/HITL/browser/persistence and exactCI/finalZIP remain open.
 
 Final recovery checkpoint004 will contain this closed experiment and exact resume state; prior checkpoints remain preserved. Agent-attributed Engram writes remain prohibited because runtime identity is absent; local task file is authoritative and mirror pending.
+
+### L37 — Clean checkpoint004 handoff
+
+Verified `~/Descargas/HOMEX_Evolucion_Integral_Aporte_CHECKPOINT_004.zip`:2417236bytes,SHA256a3702f096d0914fbf1523a57d4966df799a816af67a45de15e2831cd40d0ca8b,57integrity-manifest entries. Archive retains the closed158experiment/fullruntime/catalog/input/modelhash proof and failed/scoped test logs, exact sourcepatches/HEADs, unique candidatewheels and fullrecoverytasklog throughL36. This passive entry follows archiveHEADfrontend9350d0e; no runtime/source bytes changed. Previous checkpoint003_INFLIGHT remains explicitly superseded, not overwritten. Final requested HOMEX_Evolucion_Integral_Aporte.zip is NOT ready and NOT claimed.
+
+Parent confirmed stopped ownedclusters before deleting only the exact task-owned scratch directories/logs after proof retention. Cleanup result is checkpoint-004-cleanup.json; global pytest scratch, originalcorpora, modelcache, primaryrepos and candidateenvironments remain untouched. Rebuild isolatedPG for futuretests; archived /tmp paths are not live environments. No active agent/process/cluster remains for this slice. Engram attribution/mirror remains unavailable, not silently replaced by another identity.
+
+## Local handoff summary (runtime memory writes prohibited)
+
+Goal: continue integral voice/semantic/projection/HITL evolution safely on cumulative candidates.
+Instructions: no production/Docker/Cloudflare/homex-deploy/remotes/push/merge; preserve baseline/audio/decisions; record progress for resumption.
+Discoveries: real full158service execution succeeds but does not establish accuracy; MP0087numeric ASRerror persists despite stable retranscription; no validated selective acoustic-amount trigger exists; singularhandles caused material ownership leakage.
+Accomplished: comparisoninstrument8ec8805; color0388b8d6f5+consumerb3c28e4; explicit158preparationf3c69bf; full038experiment with0stageerrors and523unchangedfiles; isolated039handle5154ae5+w006 verified, not installed; checkpoints003/004 and cleanup.
+Next: wait for one commercial acoustic-confirmation policy decision, log exact answer and resume T4–T14. Run fullcomparisons/frontendhelperreplay,039consumerexperiment, complete semanticreferences/22matrix/relations/dimensions/catalog/HITL/browser/save-reopen and separately authorized exactCI. Do not ask genericcontinue.
+Relevant files: odd/tasks/integral-aporte.md; odd/evidence/integral-aporte/human-acoustic-reference-001.json; backend scripts/evaluation/{build_comparisons_and_reports,prepare_service_inputs,run_eval_a_b}.py; NLP furniture_knowledge.py/rules.py/compositions.py; artifact effective-asr-full-038-001/full-038-runtime-001; checkpoint004resume.json.
+Risk: items3/5 for shared NLP/consumer identity changes, independently checked; none for new isolated comparison/preparation tools. No universalprecision or whole-feature acceptance inferred.
