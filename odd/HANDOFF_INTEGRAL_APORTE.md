@@ -119,3 +119,13 @@ No force, main changes, PR/merge, workflow dispatch or deployment authorized.
 See task log L39 and artifact `remote-publication-001` for the observed result.
 This supersedes the earlier no-push boundary only for this bounded publication;
 it does not authorize more implementation or unrelated remote operations.
+
+### Publication attempt outcome — not uploaded
+
+The first read-only HTTPS `git ls-remote` failed after134seconds: could not connect
+to github.com:443. **No push command was invoked. All14candidate branches remain
+local; backend/NLP were not attempted.** Credentials were not tested. Publication
+logs are in `remote-publication-001`; no remote SHA/main verification was possible.
+After connectivity is restored, resume the already-authorized bounded candidate
+push, without force/main changes/merge/deployment, and verify exact SHAs afterward.
+Do not assume that the preceding authorization means publication succeeded.
