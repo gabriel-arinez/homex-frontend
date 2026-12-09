@@ -429,3 +429,11 @@ Still unfinished: full158-input effective evaluation and corrected comparative i
 ### L21 — Durable original and current resume boundary
 
 The original fourteen-section request is now retained verbatim in L1 rather than depending on chat recovery. No requirement was removed by the short S# anchors. Parent independently reran the consumer probe outputs as spot checks: frontend alias/Unicode/rate separation and prior-label equivalence passed; read-only backend installed-wheel/strict-guard/legacy/quantity-one/percentage probe passed. Output JSONs are saved in the artifact root. Final frontend520 tests passed after the added Unicode regression. Every source candidate is committed and clean before the checkpoint; only passive checkpoint documentation follows.
+
+### L22 — Clean local checkpoint handoff
+
+The isolated PostgreSQL cluster was stopped successfully with pg_ctl against its own `/tmp/homex-backend-pg-eval-oHKRv3/pgdata`, not a system/production service. No Redis/Celery/browser process was started. Do NOT reuse archived `/tmp/environment.sh` paths as live state: recreate an isolated cluster/settings/media/audio/cache before DB checks. The locked backend candidate .venv is retained for resumption; primary backend/NLP environments and checkouts were not modified.
+
+Checkpoint destination: `~/Descargas/HOMEX_Evolucion_Integral_Aporte_CHECKPOINT_002.zip`, explicitly NOT the final requested archive. It will retain the full original/task log, source patches/changed files, exact HEADs/branches, installed identity, successful and earlier failed test logs, independent probes, real ASR/segment evidence and integrity hashes. State/cleanup JSON is authoritative for final archive/cleanup completion. Original checkpoint001 and baseline results are preserved.
+
+On user reply, first record the exact listening feedback and provenance for MP0087 without substituting script truth. Resume remaining authorized T4–T14 work; the listening question is a factual HITL checkpoint, not cancellation or completion of the integral objective. No new external destination/account consent is inferred.
