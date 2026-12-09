@@ -1,0 +1,37 @@
+{
+  "schema": "homex-human-acoustic-reference/1",
+  "case_id": "MP-0087",
+  "scope": "price fragment only, not complete capture or corpus GOLD",
+  "verification": {
+    "method": "user listening confirmation in this conversation",
+    "user_quote": "se escucha: de tres mil doscientos bolivianos",
+    "text_fragment": "de tres mil doscientos bolivianos",
+    "assistant_claims_to_have_listened": false
+  },
+  "audio": {
+    "clip_path": "/home/gabriel/Descargas/HOMEX_Evolucion_Integral_Aporte/critical-segment-review-001/MP-0087-segment.wav",
+    "clip_sha256": "41855449370f7ca3bcac34acf97b0a67de64e24d349241062270c324f1e44824",
+    "source_wav_sha256": "4d1604bea63dcad94c3c851e3126faae6a3b75e10bcf3623eb9e352fead979fb",
+    "start_seconds": "71.560000",
+    "end_seconds": "75.160000"
+  },
+  "price_reference": {
+    "amount": "3200.00",
+    "currency": "BOB",
+    "basis": "human-confirmed spoken words, not the reading script"
+  },
+  "observed_model": {
+    "model_version": "536b0662742c02347bc0e980a01041f333bce120",
+    "configuration": "Small CPU/int8 unchanged",
+    "fragment_text": "de 13.200 bolivianos.",
+    "amount": "13200.00",
+    "full_fragment_context_agree": true
+  },
+  "conclusion": "Human-confirmed numeric ASR discrepancy; agreement across the tested contexts did not detect it. No root cause or confidence threshold established.",
+  "policy": {
+    "automatic_price_replacement_from_script": false,
+    "raw_asr_outputs_modified": false,
+    "case_specific_production_exception": false,
+    "whole_capture_verified": false
+  }
+}
