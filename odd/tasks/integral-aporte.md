@@ -6,7 +6,7 @@ Verification: deterministic RED/GREEN regressions, existing repository suites, r
 
 ## Specs
 
-The following requirement anchors quote the user's wording. The complete original request in the conversation remains authoritative; these anchors do not narrow its scope.
+The following requirement anchors quote the user's wording. The complete original request is retained verbatim in L1; these anchors do not narrow its scope.
 
 - S1: "Mantener estable producción. Trabajar en ramas candidatas, preservar datos históricos y no actualizar Docker ni fusionar sin aceptación."
 - S2: "Corregir `run_eval_a_b.py`: `AsrService` dispone de `transcribe()`, no de `transcribe_file()`." "No ocultar fallos de una etapa mediante resultados alternativos no identificados." "Conservar la línea base anterior sin sobrescribirla. Distinguir resultados originales, corregidos y nuevas evaluaciones."
@@ -46,9 +46,213 @@ The following requirement anchors quote the user's wording. The complete origina
 
 ## Log
 
-### L1 — Original authorization and scope
+### L1 — Original request (verbatim)
 
-Source: user message titled “HOMEX — Evolución integral del aporte inteligente: semántica, proyección y Human-in-the-Loop”, sections 1–14, in this conversation. The full original message has not been exported to disk; recover it from the conversation before extending this specification. All its requirements remain in scope, including acceptance criteria not repeated in the anchors above.
+```text
+# HOMEX — Evolución integral del aporte inteligente: semántica, proyección y Human-in-the-Loop
+
+## 1. Objetivo y alcance
+
+- Priorizar la utilidad real del aporte: capturar información mediante voz, interpretarla, autocompletar la ficha y permitir resolver exclusivamente las incertidumbres justificadas.
+- Trabajar coordinadamente en `homex-nlp`, `homex-backend` y `homex-frontend`.
+- Utilizar como referencia los commits auditados: NLP `aec079e`, backend `ecd3966` y frontend `872da060`.
+- La auditoría ya identificó las causas principales. No repetir investigaciones generales; reproducir únicamente los escenarios necesarios para implementar y verificar las soluciones.
+- Mantener estable producción. Trabajar en ramas candidatas, preservar datos históricos y no actualizar Docker ni fusionar sin aceptación.
+
+## 2. Regularizar los instrumentos de evaluación
+
+- Corregir `run_eval_a_b.py`: `AsrService` dispone de `transcribe()`, no de `transcribe_file()`. Los 38 registros anteriores utilizaron una transcripción directa del modelo después de fallar la llamada al servicio.
+- Procesar las capturas utilizando el flujo efectivo de HOMEX, incluidos los mecanismos de validación, normalización y tratamiento de errores aplicables.
+- No ocultar fallos de una etapa mediante resultados alternativos no identificados.
+- Corregir `run_frontend_eval.ts`: `buildFurnitureTranscriptEvidence()` recibe `transcript`, `proposal`, `pendientes`, `candidatos` y `humanReviews`. La llamada actual genera `transcript.trim is not a function` en los 76 registros.
+- Exportar correctamente las evidencias visuales, segmentos, categorías, estados y mensajes.
+- Separar `case_id`, `capture_id`, `candidate_id` y `pending_id` para evitar que se sobrescriban durante la exportación.
+- Corregir las rutas utilizadas para comparar tipos y propuestas.
+- Verificar el inventario de todas las ingestas, no solamente los 38 casos del lote 02. Recuperar las grabaciones históricas disponibles.
+- Registrar hashes de audios, guiones, modelo, wheel instalado, configuración, catálogo, commits completos y estado de los repositorios.
+- Conservar la línea base anterior sin sobrescribirla. Distinguir resultados originales, corregidos y nuevas evaluaciones.
+
+## 3. Regularizar la semántica monetaria
+
+- Resolver automáticamente el precio sin modalidad explícita cuando la cantidad comercial dictada sea uno, exista un único importe válido y no haya descuentos, contradicciones u otras condiciones que afecten la equivalencia.
+- Conservar la procedencia inferida de la modalidad sin afirmar que se dictó expresamente un precio unitario.
+- El expediente contiene 34 pendientes de este tipo correspondientes a 17 casos procesados en audio y texto.
+- Mantener la revisión de modalidad cuando la cantidad sea mayor que uno y no exista información suficiente.
+- Utilizar la moneda de la cabecera de la proforma cuando no se dicte una moneda y el contexto sea válido.
+- Si coincide la moneda dictada con la proforma, no solicitar confirmación monetaria innecesaria.
+- Si existe incompatibilidad, indicar cómo corregirla. No convertir importes ni modificar la moneda de la proforma automáticamente.
+- Regularizar precios totales, unitarios, rectificaciones y valores alternativos. Aplicar las reglas existentes de aritmética decimal, descuentos y redondeos.
+- Corregir CTRL-05_DESCUENTO: «10 por ciento» se clasifica actualmente como DIMENSION y genera MISSING_AXIS.
+- Separar descuentos porcentuales de dimensiones. Representarlos fielmente y convertirlos al descuento monetario existente únicamente cuando la base de cálculo esté inequívocamente definida.
+- Incorporar controles de escala monetaria y errores de transcripción sin inventar precios ni utilizar rangos comerciales no respaldados.
+- Caso crítico MP-0087: Bs 3.200 en el guion frente a Bs 13.200 en la transcripción. Investigar la grabación y utilizarlo como prueba de riesgo monetario.
+- No utilizar la eliminación de la ambigüedad aritmética para suprimir controles necesarios frente a importes acústicamente inciertos.
+
+## 4. Implementar segmentación contextual generalizada
+
+- Reducir la dependencia de puntos y comas introducidos por Whisper.
+- Distinguir cambios de cláusula, conectores, enumeraciones, ámbito estructural, negaciones y rectificaciones.
+- Evitar que una cláusula de color absorba garantías, instalación, traslado o precio.
+- Diferenciar cantidades comerciales, cantidades internas, distribución, porcentajes, unidades físicas, capacidades, duraciones y valores monetarios.
+- Reconocer variantes con números escritos en palabras, cifras, unidades mixtas y puntuación irregular.
+- Preservar el texto original y sus offsets.
+- No introducir excepciones basadas en identificadores del corpus ni en frases completas memorizadas.
+
+## 5. Regularizar colores y condiciones adicionales
+
+- Corregir el conflicto entre SELECCION_COLOR y COLOR_NO_RESUELTO en `furniture_knowledge.py`.
+- Aceptar expresiones equivalentes a «color a elección» con singular, plural, puntuación y conectores válidos.
+- Evitar que una expresión aceptada genere simultáneamente un candidato contradictorio.
+- Representar colores simples, combinaciones y descripciones genéricas, conservando información literal cuando no exista un código específico.
+- No asignar arbitrariamente un color concreto a descripciones genéricas.
+- Generalizar el reconocimiento de garantías utilizando el lector numérico existente, incluyendo meses, años, cantidades y cobertura.
+- Separar garantía, entrega, traslado, instalación, procedencia, plazos y condiciones según diseño.
+- Conservar las condiciones explícitas válidas como información no bloqueante.
+- Solicitar revisión solamente cuando exista una incertidumbre, contradicción o decisión comercial real.
+- Corregir la recuperación léxica para que el valor normalizado se utilice coherentemente en la propuesta, los campos, las evidencias y la decisión humana.
+
+## 6. Mejorar relaciones semánticas y ámbitos
+
+- Revisar `semantics.py`, `compositions.py`, `rules.py` y `furniture_knowledge.py`.
+- Sustituir asociaciones basadas exclusivamente en proximidad y límites de oración por relaciones contextuales.
+- Diferenciar material general, material de componente, material de accesorio, recubrimiento, acabado y decoración.
+- No permitir que «jalador metálico» convierta una puerta en metálica ni elimine la melamina del mueble.
+- No tratar melamina, vidrio y aluminio como contradictorios cuando pertenecen a partes diferentes.
+- Asociar correctamente rieles, jaladores, cerraduras, ruedas, luminarias, pasacables y tapacantos.
+- No asociar accesorios al último componente mencionado cuando exista un cambio de ámbito.
+- Preservar cantidades internas, subconjuntos, distribuciones y relaciones de pertenencia.
+- MP-0090: tres cajones incluyen dos papeleros y un archivador; no son seis piezas independientes.
+- MP-0087: seis cajones distribuidos tres por lado.
+- MP-0080: cuatro cajones del gabinete inferior.
+- Conservar funciones, ubicación, movilidad, ajustes, acabados y demás especificaciones explícitas.
+- Aprovechar las estructuras técnicas existentes y extenderlas solamente cuando resulte necesario.
+- Evitar duplicar componentes y accesorios para representar la misma información.
+- No eliminar información reconocida al consolidar entidades.
+- Utilizar la matriz de los 22 muebles MP-0080 a MP-0101 como conjunto obligatorio de regresión.
+
+## 7. Regularizar dimensiones y espesores
+
+- Representar cada dimensión de componente de forma independiente mediante eje, valor, unidad, destino, procedencia y evidencias.
+- Sustituir el campo único de texto para dimensiones de piezas por un editor estructurado compatible con el diseño actual.
+- Mantener compatibilidad con dimensiones históricas y consumidores de datos técnicos.
+- Precompletar sugerencias reconocidas, sin considerarlas confirmadas hasta que corresponda.
+- Solicitar únicamente la información realmente incierta.
+- Si valor, eje y propietario están reconocidos, no exigir su reintroducción para confirmar una unidad.
+- Diferenciar unidades explícitas, compartidas por enumeración, inferidas y desconocidas.
+- No aplicar inferencias de unidad como datos explícitos.
+- Corregir la incompatibilidad entre `propuesta.operandos` y `propuesta.ejes`.
+- Sustituir la validación de DIMENSIONES_NUEVAS basada exclusivamente en cantidad de medidas modificadas por correspondencia de operandos y decisiones humanas.
+- Conservar los espesores múltiples cuando su distribución sea incierta.
+- Evitar sugerencias incompatibles, sobrescrituras silenciosas y asignaciones ficticias.
+- Mantener las mejoras de geometrías en L y extender los controles a otras geometrías soportadas.
+
+## 8. Regularizar catálogo y alcance del motor
+
+- Diferenciar tipo reconocido, tipo disponible y tipo no reconocido.
+- Auditar el catálogo activo y los sinónimos comerciales autorizados.
+- Incorporar equivalencias justificadas para cocineta, atril, estación de trabajo, recepción, cubo móvil, aguatero y demás tipos observados, únicamente cuando correspondan a categorías aprobadas.
+- No crear automáticamente tipos ni asignar categorías incompatibles.
+- Corregir nombres comerciales con concordancia singular/plural, incluyendo «Mesa circulares».
+- Regularizar el alcance de muebles a pedido frente a productos de catálogo.
+- Investigar SIL-0032, que genera una propuesta incompleta de sillón ejecutivo mientras otros casos SIL son excluidos.
+- Evaluar sillas, pisos y otros productos mediante los flujos realmente soportados.
+- No ampliar el alcance del motor sin justificación ni convertir abstenciones correctas en falsos positivos.
+
+## 9. Regularizar la proyección y el contrato HITL
+
+- Corregir `proyeccion_prf03.py`, serializadores, validadores, contratos y consumidores.
+- Utilizar los valores normalizados cuando corresponda y conservar el valor original.
+- Diferenciar entidades, relaciones, información adicional, sugerencias, conflictos y resoluciones humanas.
+- Incorporar evidencia real a MISSING_UNIT, ESPECIFICACION, COLOR_NO_RESUELTO, RECUPERACION_LEXICA y CONFLICTING_VALUES.
+- Actualmente estas cinco familias concentran los 103 pendientes sin identificadores de evidencia.
+- No fabricar evidencia para datos realmente ausentes.
+- Mantener identificadores semánticos estables, destinos precisos y acciones tipadas.
+- Evitar depender del contenido del mensaje para determinar el comportamiento.
+- Consolidar observaciones por necesidad semántica, no solamente por texto o código.
+- Diferenciar los conflictos de ámbito de los conflictos entre valores realmente incompatibles.
+- Regularizar el tratamiento de ROL_MATERIAL: 46 candidatos UNRESOLVED corresponden a esta etiqueta. No equiparar automáticamente incertidumbre especializada con ausencia de material.
+- Establecer una política autoritativa y compartida de gravedad y bloqueo.
+- Mantener la trazabilidad y validación de las decisiones humanas, incluyendo identificadores históricos.
+
+## 10. Completar la experiencia Human-in-the-Loop
+
+- Mantener la identidad visual de HOMEX.
+- Utilizar controles específicos para cada tipo de revisión.
+- Implementar confirmaciones directas de unidades, dimensiones, espesores y valores sugeridos cuando los destinos sean conocidos.
+- Para precios ambiguos reales, presentar opciones explícitas de unitario y total con su efecto monetario.
+- Permitir corregir valores sin reintroducir información innecesariamente.
+- No mostrar botones de descarte para datos obligatorios cuando el descarte no sea válido.
+- Deshabilitar acciones sin precondiciones satisfechas.
+- Mostrar mensajes breves, comprensibles y asociados al campo correspondiente.
+- Unificar `criticalPending`, `bloqueante`, estados de navegación, revisión final y habilitación del guardado.
+- Corregir indicadores como «Importe listo» cuando existe un pendiente comercial.
+- Diferenciar estados completado, informativo, sugerido, por confirmar, conflicto, error y resuelto.
+- Garantizar que los resaltados reflejen la información y su estado real.
+- Comprobar desplegables nativos y personalizados, navegación, foco, reordenamientos y actualizaciones reactivas.
+- Resolver interferencias residuales de `vVoiceFields` sin introducir regresiones.
+- Mantener acciones alineadas y una distribución responsive consistente.
+- Comprobar todos los escenarios mediante navegador real y no solamente funciones auxiliares.
+
+## 11. Investigar el reconocimiento acústico de datos críticos
+
+- Utilizar el servicio ASR correcto y conservar sus metadatos efectivos.
+- Investigar MP-0087, PIS-0009 y demás discrepancias numéricas relevantes.
+- Verificar lo efectivamente pronunciado antes de atribuir una discrepancia al modelo.
+- Estudiar segmentación, normalización numérica y recuperación léxica.
+- Evaluar mecanismos de revisión de fragmentos acústicos críticos y, cuando resulte viable, retranscripción selectiva.
+- No interpretar `avg_logprob` como una probabilidad de exactitud de un precio ni fijar umbrales arbitrarios sin validación.
+- No reemplazar automáticamente importes o unidades utilizando valores del guion de referencia.
+- Mantener Faster-Whisper Small CPU/int8 salvo que una comparación controlada justifique otra configuración o modelo.
+- Cualquier cambio acústico debe evaluarse independientemente de los cambios semánticos.
+
+## 12. Evaluación y pruebas obligatorias
+
+- Preparar referencias semánticas verificadas para los campos explícitos, relaciones y pendientes esperados.
+- Utilizar los guiones originales, transcripciones reales, variantes de puntuación y entradas históricas disponibles.
+- Mantener casos independientes reservados para evaluar generalización.
+- Reproducir los nueve controles diagnósticos y ampliar las pruebas monetarias, semánticas y acústicas pertinentes.
+- Comprobar conservación de información, precisión de entidades, asociaciones, autocompletado, revisión, persistencia e intervenciones humanas.
+- No utilizar generación de propuestas ni reducción de pendientes como sustitutos de exactitud.
+- Probar todos los defectos mediante casos RED/GREEN, incluyendo controles negativos.
+- Ejecutar pruebas reales del sistema completo con PostgreSQL, Redis, Celery, backend y frontend.
+- Procesar audio real, texto limpio, confirmar sugerencias, corregir conflictos, guardar y reabrir.
+- Verificar las fichas persistidas contra sus referencias semánticas.
+- Acreditar el funcionamiento de todas las familias de pendientes, no solamente MP-0094.
+- Mantener compatibilidad con fichas históricas, captura de catálogo y creación manual.
+- Ejecutar CI completo sobre las revisiones candidatas exactas.
+
+## 13. Criterios de aceptación
+
+- Todos los defectos confirmados de la auditoría deben contar con una corrección y una prueba específica.
+- Cero pérdida de información explícita en los casos conocidos aprobados.
+- Cero asociaciones incorrectas introducidas para evitar pendientes.
+- Cero descuentos interpretados como dimensiones.
+- Cero falsas contradicciones causadas por materiales de accesorios en los escenarios evaluados.
+- Cero advertencias de color a elección provocadas únicamente por puntuación.
+- Cero revisiones monetarias de modalidad innecesarias para cantidad uno en condiciones aritméticamente equivalentes.
+- Cero modificaciones silenciosas de precios o unidades.
+- Cero observaciones sin evidencia cuando exista una evidencia textual identificable.
+- Cero contradicciones entre estados de revisión, indicadores y guardado en los escenarios probados.
+- Cero pérdidas de decisiones humanas durante la navegación, guardado y reapertura.
+- Mejora verificable de la exactitud, cobertura y utilidad del aporte.
+- No exigir que desaparezcan todas las observaciones: las incertidumbres auténticas deben mantenerse y poder resolverse correctamente.
+- No afirmar precisión universal del 100%.
+
+## 14. Versiones, entrega y publicación
+
+- Si se modifica el paquete NLP, utilizar una versión nueva inequívoca, preferentemente 0.1.36 si está disponible.
+- Actualizar artefactos, wheel, SHA-256, identificación de reglas, contratos y dependencias.
+- Mantener los cambios en ramas candidatas hasta la aceptación del usuario.
+- Entregar un expediente consolidado en `~/Descargas/HOMEX_Evolucion_Integral_Aporte.zip`.
+- Incluir la matriz de hallazgos y correcciones, resultados comparativos completos, referencias semánticas, evidencias acústicas y visuales, respuestas API, fichas persistidas, pruebas y CI.
+- Incorporar scripts reproducibles y manifiestos de integridad.
+- Documentar las limitaciones, decisiones técnicas y comportamientos fuera del alcance.
+- Entregar comandos seguros para sincronizar y verificar el ambiente de evaluación.
+- No actualizar producción, Docker, Cloudflare ni homex-deploy.
+
+El objetivo definitivo es que el encargado de tienda pueda utilizar la captura por voz para obtener una ficha comercial y técnica correcta, con el menor trabajo manual posible y sin sacrificar exactitud, trazabilidad ni seguridad comercial.
+ve documentando tu avance, en caso de que se te acaben los créditos se sepa desde donde continuar.
+```
 
 ### L2 — Workspace choice
 
@@ -221,3 +425,7 @@ Primary backend and NLP checkouts remain clean on main at the audited SHAs; only
 CURRENT HUMAN FACT NEEDED for acoustic diagnosis: whole/segment/context Small ASR all yield13200 for MP0087, reading script3200. The original utterance has NOT been verified by listening. Clip at `~/Descargas/HOMEX_Evolucion_Integral_Aporte/critical-segment-review-001/MP-0087-segment.wav` (3.6sec); context clip is preserved alongside it. Ask what amount is actually spoken; do not replace model output with the script value or label it an ASR error before that evidence. This question does not cancel the remaining authorized integral work.
 
 Still unfinished: full158-input effective evaluation and corrected comparative instruments; verified semantic references/holdout; generalized clauses/colors/conditions and component/material relations; structured dimensions/thickness; approved catalog scope; authoritative evidence/severity/HITL control policy; real browser, Redis/Celery capture→save→reopen; exact-candidate remoteCI; final consolidated ZIP. Source/own suites here are not a claim of universal accuracy or final feature acceptance. Engram mirror/session summary remains unavailable because no authoritative registered runtime identity has been supplied. A new local checkpoint will preserve proofs and exact resume state before handing off the listening question.
+
+### L21 — Durable original and current resume boundary
+
+The original fourteen-section request is now retained verbatim in L1 rather than depending on chat recovery. No requirement was removed by the short S# anchors. Parent independently reran the consumer probe outputs as spot checks: frontend alias/Unicode/rate separation and prior-label equivalence passed; read-only backend installed-wheel/strict-guard/legacy/quantity-one/percentage probe passed. Output JSONs are saved in the artifact root. Final frontend520 tests passed after the added Unicode regression. Every source candidate is committed and clean before the checkpoint; only passive checkpoint documentation follows.
