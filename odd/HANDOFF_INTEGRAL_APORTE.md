@@ -1,8 +1,9 @@
 # Resume HOMEX integral contribution work
 
-**Development stopped at the user's request to conserve credits.** Existing results
-were evaluated and retained. Do not start more work in this session or repeat the
-previous policy question. No new price-confirmation policy was authorized.
+**Development resumed explicitly by the user: "continua con el desarrollo".**
+The earlier stop and pre-publication checkpoint remain historical. Resume from
+current task log L41, keeping038evaluated outputs separate from future039consumer.
+No new price-confirmation policy, production change, merge or deployment authorized.
 
 ## Read first
 
@@ -17,9 +18,9 @@ previous policy question. No new price-confirmation policy was authorized.
 | Repository / directory under /home/gabriel/HOMEX | Candidate | HEAD | Meaning |
 | --- | --- | --- | --- |
 | homex-frontend | 04-acoustic-reference | see current git HEAD; final changes documentation only | Corrected evaluator and readable evidence helpers; no real-browser proof |
-| .worktrees/integral-backend | 06-service-inputs | f3c69bf | Installed NLP **0.1.38**, strict guard/lock/vendor aligned |
+| .worktrees/integral-backend | 06-service-inputs | 287da61 | Installed **0.1.39**, full971passed; independent identity/behavior checked |
 | .worktrees/integral-nlp | 04-colors | 8b8d6f5 | Frozen **0.1.38**, used in full audio experiment |
-| .worktrees/integral-nlp-relations | 05-relations | 5154ae5 | Future **0.1.39** handle fix, **NOT installed in backend** |
+| .worktrees/integral-nlp-relations | 05-relations | ce6c1e6 + staged040 | Matrix22 committed; source/frame040 staged, independent verification pending |
 
 Branch names have prefix `candidate/integral-aporte-`. Primary backend/NLP main
 checkouts remain at audited ecd3966/aec079e. Do not confuse 039 source with the 038
@@ -129,3 +130,18 @@ logs are in `remote-publication-001`; no remote SHA/main verification was possib
 After connectivity is restored, resume the already-authorized bounded candidate
 push, without force/main changes/merge/deployment, and verify exact SHAs afterward.
 Do not assume that the preceding authorization means publication succeeded.
+
+## Resumed verification in progress
+
+Read task log L41–L43 for current state. The consumer039full PostgreSQL suite is
+running once; the matrix22literal reference unit has1708current-source NLP tests
+passing. Original038ASRoutputs remain frozen. The old stop/install/push outcome
+sections above are historical and do not override the resumed-state header.
+
+## Latest resumed milestones
+
+Backend287da61 consumes039 and passed971fulltests; it has not installed040. NLP
+ce6c1e6 preserves the22literal reference matrix. Current staged040frame candidate
+passed1722tests and preserves22existing semantic payloads except rules/latency.
+Independent040verification and T8 dimension-action mapping are in progress; read
+L44–L45 before editing. No extra candidate branches or ASR rerun were created.
