@@ -293,8 +293,10 @@ function humanizeFieldLabel(label?: string): string {
     CANTIDAD: 'Cantidad',
     UNIDAD_STOCK: 'Unidad comercial',
     PRECIO_UNITARIO: 'Precio unitario',
+    PRECIO_EQUIVALENTE: 'Importe equivalente',
     PRECIO_LISTA: 'Precio normal de venta',
     DESCUENTO: 'Descuento',
+    DESCUENTO_PORCENTUAL: 'Descuento porcentual',
     ANCHO: 'Dimensión: ancho',
     ANCHO_MM: 'Dimensión: ancho (mm)',
     ALTO: 'Dimensión: alto',
@@ -420,12 +422,11 @@ export function buildFurnitureTranscriptEvidence(
       !overlaps(start, end)
     ) {
       const baseCategory = categorizeEvidenceLabel(cand.label, rawDecision)
-      const outcome = resolveHumanOutcome(
-        cand.label?.toLowerCase() ?? null,
-        baseCategory,
-        rawDecision,
-        cand.reason ?? null,
-      )
+      const fieldKey =
+        cand.label?.toUpperCase() === 'PRECIO_EQUIVALENTE'
+          ? 'precio_unitario'
+          : (cand.label?.toLowerCase() ?? null)
+      const outcome = resolveHumanOutcome(fieldKey, baseCategory, rawDecision, cand.reason ?? null)
       if (outcome.skip) continue
       ranges.push({
         start,
