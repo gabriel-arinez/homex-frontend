@@ -547,3 +547,13 @@ Accomplished: comparisoninstrument8ec8805; color0388b8d6f5+consumerb3c28e4; expl
 Next: wait for one commercial acoustic-confirmation policy decision, log exact answer and resume T4–T14. Run fullcomparisons/frontendhelperreplay,039consumerexperiment, complete semanticreferences/22matrix/relations/dimensions/catalog/HITL/browser/save-reopen and separately authorized exactCI. Do not ask genericcontinue.
 Relevant files: odd/tasks/integral-aporte.md; odd/evidence/integral-aporte/human-acoustic-reference-001.json; backend scripts/evaluation/{build_comparisons_and_reports,prepare_service_inputs,run_eval_a_b}.py; NLP furniture_knowledge.py/rules.py/compositions.py; artifact effective-asr-full-038-001/full-038-runtime-001; checkpoint004resume.json.
 Risk: items3/5 for shared NLP/consumer identity changes, independently checked; none for new isolated comparison/preparation tools. No universalprecision or whole-feature acceptance inferred.
+
+### L38 — User stops development; existing-result evaluation and final handoff
+
+User (verbatim): "SOLO EVALUA LO QUE HAY Y YA, AHORA YA NO HAY MUCHOS CREDITOS, DEJA TODO BIEN DOCUMENTADO Y LISTO PARA QUE OTRO AGENTE CONTINUE".
+
+This supersedes the prior request for a new acoustic-confirmation policy decision: do NOT ask it again as a prerequisite, do NOT impose that policy, and do NOT continue implementation in this session. It is neither acceptance nor rejection of the proposed policy. Only inexpensive evaluation of existing outputs and documentation were performed. No new ASR, model comparison, suite, browser, service, package install or source change.
+
+Compared existing038audio/script streams:158unique pairs, no unpaired keys. Accuracy/WER remain explicitly unscored because aligned verified semantic annotations are incomplete and scripts are not verified speech. Ran corrected frontend helper on those existing records: audio158=89ok/69no_proposal/0errors; scripts158=93ok/65no_proposal/0errors. This is helper replay, NOT real browser or full HITL proof. New outputs full-comparison-038-001 and frontend-full-038-replay-001 preserve all original results and source identities.
+
+Development is stopped at the user's explicit request for this handoff. Next agent starts at odd/HANDOFF_INTEGRAL_APORTE.md, then reads the full task file and exact artifact resume state; it must not repeat expensive completed runs merely to reconstruct context. Remaining T4–T14 stays incomplete. No all-green final suite, accuracy percentage, final acceptance or completed integral release is claimed. Engram write/mirror remains unavailable due missing registered runtime identity; local handoff is authoritative.
