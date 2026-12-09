@@ -309,10 +309,25 @@ function descartarPendiente(p: PendienteAsistida & { indice: number }) {
 const confirmacionesPendientes = reactive<
   Record<string, { state: 'confirmed' | 'corrected'; value: unknown }>
 >({})
+function esUnidadDimension(p: PendienteAsistida): boolean {
+  return p.codigo === 'MISSING_UNIT' && p.resolucion?.tipo === 'DIMENSION' && !!p.resolucion.clave
+}
+function esCorreccionUnidadDimension(p: PendienteAsistida, indice: number): boolean {
+  if (!esUnidadDimension(p) || !pendienteResuelto(p, medidas, componentes, atributosGenerales))
+    return false
+  const actual = pendingValue(p) as { valor?: unknown; unidad?: unknown } | null
+  const original = originalPendingValues[indice] as { valor?: unknown; unidad?: unknown } | null
+  return actual?.unidad !== original?.unidad || Number(actual?.valor) !== Number(original?.valor)
+}
 function requiereConfirmacionIndividual(p: PendienteAsistida): boolean {
-  return p.resolucion?.tipo === 'OBSERVACIONES' || p.codigo === 'RECUPERACION_LEXICA'
+  return (
+    p.resolucion?.tipo === 'OBSERVACIONES' ||
+    p.codigo === 'RECUPERACION_LEXICA' ||
+    esUnidadDimension(p)
+  )
 }
 function puedeConfirmarIndividual(p: PendienteAsistida & { indice: number }): boolean {
+  if (esUnidadDimension(p)) return pendienteResuelto(p, medidas, componentes, atributosGenerales)
   if (p.resolucion?.tipo === 'DIMENSIONES_NUEVAS') {
     const required = p.resolucion.cantidad ?? 1
     const orig = (originalPendingValues[p.indice] ?? {}) as Record<
@@ -343,6 +358,10 @@ function confirmarPendienteIndividual(p: PendienteAsistida & { indice: number })
     state: tecnicaIgual(actual, original) ? 'confirmed' : 'corrected',
     value: actual,
   }
+  if (esUnidadDimension(p)) {
+    const field = fieldForPending(p)
+    if (field) resolveVoiceField(field, false)
+  }
   error.value = ''
   changed()
 }
@@ -369,9 +388,11 @@ const pendientesVisibles = computed(() =>
         return !uid || !componentes.some((c) => c.uid === uid && sameThickness(c.espesor, valor))
       }
       if (requiereConfirmacionIndividual(p)) {
+        // A genuine valid correction keeps its existing flow; merely formatting
+        // the same number cannot confirm an inferred unit.
+        if (esCorreccionUnidadDimension(p, p.indice)) return false
         const confirmacion = confirmacionesPendientes[key]
-        if (!confirmacion) return true
-        return !tecnicaIgual(confirmacion.value, pendingValue(p))
+        return !confirmacion || !tecnicaIgual(confirmacion.value, pendingValue(p))
       }
       if (!pendienteResuelto(p, medidas, componentes, atributosGenerales)) return true
       if (p.codigo === 'CONFLICTING_VALUES') {
@@ -1185,7 +1206,11 @@ if (Array.isArray(base.revision_humana_voz)) {
           if (uid) correccionesEspesor[key] = { uid, valor: decision.valor_final }
         }
         const field = fieldForPending(p)
-        if (requiereConfirmacionIndividual(p) && decision.estado !== 'descartado') {
+        if (
+          requiereConfirmacionIndividual(p) &&
+          decision.estado !== 'descartado' &&
+          (!esUnidadDimension(p) || tecnicaIgual(pendingValue(p), decision.valor_final))
+        ) {
           confirmacionesPendientes[key] = {
             state: decision.estado === 'corregido' ? 'corrected' : 'confirmed',
             value: clonarTecnica(decision.valor_final ?? null),
@@ -1856,20 +1881,22 @@ function submit(): boolean {
             evidence_ids: [...(p.evidencias ?? [])],
             estado: descartes[key]
               ? 'descartado'
-              : individual
-                ? individual.state === 'corrected'
-                  ? 'corregido'
-                  : 'confirmado'
-                : p.resolucion?.tipo === 'ESPESOR_SIN_COMPONENTE' ||
-                    (p.resolucion?.tipo === 'COMPONENTE' && p.resolucion.campo === 'espesor')
-                  ? correccionesEspesor[key]
+              : esCorreccionUnidadDimension(p, indice)
+                ? 'corregido'
+                : individual
+                  ? individual.state === 'corrected'
                     ? 'corregido'
                     : 'confirmado'
-                  : state === 'reviewed' &&
-                      (p.codigo !== 'PRECIO_AMBIGUO' ||
-                        Number(originalPendingValues[indice]) === Number(pendingValue(p)))
-                    ? 'confirmado'
-                    : 'corregido',
+                  : p.resolucion?.tipo === 'ESPESOR_SIN_COMPONENTE' ||
+                      (p.resolucion?.tipo === 'COMPONENTE' && p.resolucion.campo === 'espesor')
+                    ? correccionesEspesor[key]
+                      ? 'corregido'
+                      : 'confirmado'
+                    : state === 'reviewed' &&
+                        (p.codigo !== 'PRECIO_AMBIGUO' ||
+                          Number(originalPendingValues[indice]) === Number(pendingValue(p)))
+                      ? 'confirmado'
+                      : 'corregido',
             valor_original: originalPendingValues[indice] ?? null,
             valor_final: descartes[key] ? null : clonarTecnica(pendingValue(p)),
             ...(descartes[key] ? { motivo: descartes[key]!.motivo } : {}),
@@ -2204,11 +2231,13 @@ watch(
                 >
                   <CheckCircle2 :size="15" aria-hidden="true" />
                   {{
-                    tecnicaIgual(pendingValue(p), originalPendingValues[p.indice])
-                      ? p.codigo === 'RECUPERACION_LEXICA'
-                        ? 'Confirmar interpretación'
-                        : 'Confirmar observación'
-                      : 'Confirmar corrección'
+                    esUnidadDimension(p)
+                      ? 'Confirmar unidad'
+                      : tecnicaIgual(pendingValue(p), originalPendingValues[p.indice])
+                        ? p.codigo === 'RECUPERACION_LEXICA'
+                          ? 'Confirmar interpretación'
+                          : 'Confirmar observación'
+                        : 'Confirmar corrección'
                   }}
                 </Button>
                 <button

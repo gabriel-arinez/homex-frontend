@@ -5,6 +5,14 @@ The earlier stop and pre-publication checkpoint remain historical. Resume from
 current task log L41, keeping038evaluated outputs separate from future039consumer.
 No new price-confirmation policy, production change, merge or deployment authorized.
 
+## Current verified continuation
+
+- NLP relations HEAD `564322e`, version0.1.41:1727tests passed; wheel008 SHA256 `c6980936517e959ee23c9e6540d90646ece262d8ef2978a90ccd2b10cec7ffae`.
+- Backend HEAD `5abdc0d`: consumer041 committed,975tests passed with one known warning; independent artifact and behavior probes passed.
+- Frontend direct known-axis unit confirmation:524tests, type/lint/format, build and offline contract passed;4independent component probes passed. See L49–L50 for exact limits.
+- Next: structured dimension operand/axis ownership and human decisions; full browser/API/persistence verification remains outstanding. No broad price-confirmation policy approved.
+- Earlier tables/checkpoints below are historical. Current git status and L50 supersede their039/040candidate pointers. No remote push performed in this continuation.
+
 ## Read first
 
 1. This file, then `odd/tasks/integral-aporte.md` (task table and L38; L1 retains
@@ -15,12 +23,12 @@ No new price-confirmation policy, production change, merge or deployment authori
 
 ## Exact working boundaries
 
-| Repository / directory under /home/gabriel/HOMEX | Candidate | HEAD | Meaning |
-| --- | --- | --- | --- |
-| homex-frontend | 04-acoustic-reference | see current git HEAD; final changes documentation only | Corrected evaluator and readable evidence helpers; no real-browser proof |
-| .worktrees/integral-backend | 06-service-inputs | 287da61 | Installed **0.1.39**, full971passed; independent identity/behavior checked |
-| .worktrees/integral-nlp | 04-colors | 8b8d6f5 | Frozen **0.1.38**, used in full audio experiment |
-| .worktrees/integral-nlp-relations | 05-relations | ce6c1e6 + staged040 | Matrix22 committed; source/frame040 staged, independent verification pending |
+| Repository / directory under /home/gabriel/HOMEX | Candidate             | HEAD                                                   | Meaning                                                                      |
+| ------------------------------------------------ | --------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| homex-frontend                                   | 04-acoustic-reference | see current git HEAD; final changes documentation only | Corrected evaluator and readable evidence helpers; no real-browser proof     |
+| .worktrees/integral-backend                      | 06-service-inputs     | 287da61                                                | Installed **0.1.39**, full971passed; independent identity/behavior checked   |
+| .worktrees/integral-nlp                          | 04-colors             | 8b8d6f5                                                | Frozen **0.1.38**, used in full audio experiment                             |
+| .worktrees/integral-nlp-relations                | 05-relations          | ce6c1e6 + staged040                                    | Matrix22 committed; source/frame040 staged, independent verification pending |
 
 Branch names have prefix `candidate/integral-aporte-`. Primary backend/NLP main
 checkouts remain at audited ecd3966/aec079e. Do not confuse 039 source with the 038
@@ -58,18 +66,18 @@ experiment. Current full SHAs, patches and statuses are in checkpoint resume.jso
 
 All paths below are relative to `~/Descargas/HOMEX_Evolucion_Integral_Aporte/`:
 
-| Path | Purpose |
-| --- | --- |
-| effective-asr-full-038-001 | Complete canonical audio, script, candidate, pending and diagnostic-control records |
-| full-038-runtime-001 | Exact command/settings, timing, catalog, before/after hashes and stopped-cluster proof |
-| full-comparison-038-001 | 158-pair operational comparison; complete records/entities; explicitly unscored |
-| frontend-full-038-replay-001 | Corrected evidence/category/segment/state/message exports for316records |
-| service-inputs-001/preparation.json | 157copied WAVs +1explicit missing-WAV recovery, hashes and converter command |
-| human-acoustic-reference-001.json | Exact human MP0087price-fragment quote and audio hashes |
-| wheels-candidate-005 | Authoritative038wheel, SHA3e9152cee4c9ba7bb1e72ab3f40cd65778cc9b0d7d1e800deeb9d6da52bce274 |
-| wheels-candidate-006 | Authoritative039wheel, SHA26a5789a276b3bee79520995528643e19023f513e6ddd5f876d6dffc8d46f0c0 |
-| backend-038-verification | Original failed full log and passing scoped recheck |
-| checkpoint-005 | Latest handoff package contents, integrity manifest, code patches and resume state |
+| Path                                | Purpose                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------ |
+| effective-asr-full-038-001          | Complete canonical audio, script, candidate, pending and diagnostic-control records        |
+| full-038-runtime-001                | Exact command/settings, timing, catalog, before/after hashes and stopped-cluster proof     |
+| full-comparison-038-001             | 158-pair operational comparison; complete records/entities; explicitly unscored            |
+| frontend-full-038-replay-001        | Corrected evidence/category/segment/state/message exports for316records                    |
+| service-inputs-001/preparation.json | 157copied WAVs +1explicit missing-WAV recovery, hashes and converter command               |
+| human-acoustic-reference-001.json   | Exact human MP0087price-fragment quote and audio hashes                                    |
+| wheels-candidate-005                | Authoritative038wheel, SHA3e9152cee4c9ba7bb1e72ab3f40cd65778cc9b0d7d1e800deeb9d6da52bce274 |
+| wheels-candidate-006                | Authoritative039wheel, SHA26a5789a276b3bee79520995528643e19023f513e6ddd5f876d6dffc8d46f0c0 |
+| backend-038-verification            | Original failed full log and passing scoped recheck                                        |
+| checkpoint-005                      | Latest handoff package contents, integrity manifest, code patches and resume state         |
 
 Earlier intermediate037wheels003 are stale; authoritative037was wheel004.
 Never silently replace historical same-version artifacts.

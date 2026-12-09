@@ -462,3 +462,126 @@ it('audits a missing negotiated unit price as null, not an empty form placeholde
   )
   w.unmount()
 })
+
+it('confirms an unchanged known-axis unit suggestion without retyping and retains it after reopening', async () => {
+  const original = pending('MISSING_UNIT', { tipo: 'DIMENSION', clave: 'ancho' })
+  original.evidencias = ['c1']
+  const w = await form([original], {
+    caracteristicas_generales: { dimensiones: { ancho: { valor: '75', unidad: 'cm' } } },
+  })
+  expect((w.get('[name="ancho"]').element as HTMLInputElement).value).toBe('75')
+  expect((w.get('#unidad-ancho').element as HTMLSelectElement).value).toBe('cm')
+  expect(w.find('aside.pending-summary').exists()).toBe(true)
+  const confirm = w.get('[data-testid="confirmar-observacion"]')
+  expect(confirm.text()).toBe('Confirmar unidad')
+  expect(confirm.attributes('disabled')).toBeUndefined()
+  await confirm.trigger('click')
+  expect(w.find('aside.pending-summary').exists()).toBe(false)
+  expect((w.get('[name="ancho"]').element as HTMLInputElement).value).toBe('75')
+  expect((w.get('#unidad-ancho').element as HTMLSelectElement).value).toBe('cm')
+  await w.get('form').trigger('submit')
+  const body = w.emitted('save')![0]![0] as {
+    datos_tecnicos: { revision_humana_voz: Array<{ decisiones: unknown[] }> }
+  }
+  expect(body.datos_tecnicos.revision_humana_voz.slice(-1)[0]?.decisiones).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        review_id: 'pending:0',
+        field: 'ancho',
+        evidence_ids: ['c1'],
+        estado: 'confirmado',
+        valor_original: { valor: '75', unidad: 'cm' },
+        valor_final: { valor: '75', unidad: 'cm' },
+      }),
+    ]),
+  )
+  w.unmount()
+  const reopened = await form([original], body.datos_tecnicos)
+  expect(reopened.find('aside.pending-summary').exists()).toBe(false)
+  await reopened.get('form').trigger('submit')
+  const again = reopened.emitted('save')![0]![0] as typeof body
+  expect(again.datos_tecnicos.revision_humana_voz).toEqual(body.datos_tecnicos.revision_humana_voz)
+  reopened.unmount()
+})
+
+it('keeps incomplete known-axis unit confirmation disabled', async () => {
+  for (const datos of [
+    {},
+    { caracteristicas_generales: { dimensiones: { alto: { valor: '75', unidad: 'cm' } } } },
+  ]) {
+    const w = await form([pending('MISSING_UNIT', { tipo: 'DIMENSION', clave: 'ancho' })], datos)
+    expect(w.get('[data-testid="confirmar-observacion"]').attributes('disabled')).toBeDefined()
+    expect(w.find('aside.pending-summary').exists()).toBe(true)
+    w.unmount()
+  }
+})
+it('does not treat decimal formatting alone as confirmation of an inferred unit', async () => {
+  const w = await form([pending('MISSING_UNIT', { tipo: 'DIMENSION', clave: 'ancho' })], {
+    caracteristicas_generales: { dimensiones: { ancho: { valor: '75', unidad: 'cm' } } },
+  })
+  await w.get('[name="ancho"]').setValue('75.0')
+  expect(w.find('aside.pending-summary').exists()).toBe(true)
+  w.unmount()
+})
+
+it('keeps a real dimension correction usable after unit confirmation without rewriting history', async () => {
+  const original = pending('MISSING_UNIT', { tipo: 'DIMENSION', clave: 'ancho' })
+  original.evidencias = ['c1']
+  const w = await form([original], {
+    caracteristicas_generales: { dimensiones: { ancho: { valor: '75', unidad: 'cm' } } },
+  })
+  await w.get('[data-testid="confirmar-observacion"]').trigger('click')
+  await w.get('form').trigger('submit')
+  const saved = w.emitted('save')![0]![0] as {
+    datos_tecnicos: { revision_humana_voz: Array<{ decisiones: unknown[] }> }
+  }
+  const history = structuredClone(saved.datos_tecnicos.revision_humana_voz)
+  w.unmount()
+  const reopened = await form([original], saved.datos_tecnicos)
+  await reopened.get('[name="ancho"]').setValue('80')
+  expect(reopened.find('aside.pending-summary').exists()).toBe(false)
+  await reopened.get('form').trigger('submit')
+  const corrected = reopened.emitted('save')![0]![0] as typeof saved
+  expect(corrected.datos_tecnicos.revision_humana_voz.slice(0, history.length)).toEqual(history)
+  expect(corrected.datos_tecnicos.revision_humana_voz.slice(-1)[0]?.decisiones).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        review_id: 'pending:0',
+        field: 'ancho',
+        estado: 'corregido',
+        valor_original: { valor: '75', unidad: 'cm' },
+        valor_final: { valor: '80', unidad: 'cm' },
+      }),
+    ]),
+  )
+  reopened.unmount()
+  const returned = await form([original], corrected.datos_tecnicos)
+  await returned.get('[name="ancho"]').setValue('75')
+  await returned.get('[data-testid="confirmar-observacion"]').trigger('click')
+  await returned.get('form').trigger('submit')
+  const restored = returned.emitted('save')![0]![0] as typeof saved
+  expect(
+    restored.datos_tecnicos.revision_humana_voz.slice(
+      0,
+      corrected.datos_tecnicos.revision_humana_voz.length,
+    ),
+  ).toEqual(corrected.datos_tecnicos.revision_humana_voz)
+  expect(restored.datos_tecnicos.revision_humana_voz.slice(-1)[0]?.decisiones).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        review_id: 'pending:0',
+        estado: 'confirmado',
+        valor_final: { valor: '75', unidad: 'cm' },
+      }),
+    ]),
+  )
+  returned.unmount()
+  const final = await form([original], restored.datos_tecnicos)
+  expect(final.find('aside.pending-summary').exists()).toBe(false)
+  await final.get('form').trigger('submit')
+  const unchanged = final.emitted('save')![0]![0] as typeof saved
+  expect(unchanged.datos_tecnicos.revision_humana_voz).toEqual(
+    restored.datos_tecnicos.revision_humana_voz,
+  )
+  final.unmount()
+})
